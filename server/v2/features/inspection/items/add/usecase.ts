@@ -2,7 +2,7 @@ import {
   type InsertInspectionItemRowParams,
   insertInspectionItemRow,
   selectMaxSortNumber,
-} from '~/server/v2/features/inspection/items/add/drizzle-repository';
+} from './drizzle-repository';
 
 export type AddInspectionItemParams = Omit<
   InsertInspectionItemRowParams,

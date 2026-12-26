@@ -1,7 +1,7 @@
 import {
   type SelectInspectionItemRowsParams,
   selectInspectionItemRows,
-} from '~/server/v2/features/inspection/items/list/drizzle-repository';
+} from './drizzle-repository';
 
 export type ListInspectionItemsParams = SelectInspectionItemRowsParams;
 

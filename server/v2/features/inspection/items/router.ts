@@ -1,23 +1,23 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Variables } from '~/server/v2/auth/middleware';
-import { addInspectionItemRequestSchema } from '~/server/v2/features/inspection/items/add/request-schema';
-import { addInspectionItem } from '~/server/v2/features/inspection/items/add/usecase';
-import { copyInspectionItemsRequestSchema } from '~/server/v2/features/inspection/items/copy/request-schema';
-import { copyInspectionItems } from '~/server/v2/features/inspection/items/copy/usecase';
-import { deleteInspectionItemRequestSchema } from '~/server/v2/features/inspection/items/delete/request-schema';
-import { deleteInspectionItem } from '~/server/v2/features/inspection/items/delete/usecase';
-import { listInspectionItemsRequestSchema } from '~/server/v2/features/inspection/items/list/request-schema';
-import { listInspectionItems } from '~/server/v2/features/inspection/items/list/usecase';
-import { listInspectionItemDetailsRequestSchema } from '~/server/v2/features/inspection/items/list-details/request-schema';
-import { listInspectionItemDetails } from '~/server/v2/features/inspection/items/list-details/usecase';
-import { listInspectionTypesRequestSchema } from '~/server/v2/features/inspection/items/list-types/request-schema';
-import { listInspectionTypes } from '~/server/v2/features/inspection/items/list-types/usecase';
-import { reorderInspectionItemsRequestSchema } from '~/server/v2/features/inspection/items/reorder/request-schema';
-import { reorderInspectionItems } from '~/server/v2/features/inspection/items/reorder/usecase';
-import { updateInspectionItemRequestSchema } from '~/server/v2/features/inspection/items/update/request-schema';
-import { updateInspectionItem } from '~/server/v2/features/inspection/items/update/usecase';
 import { zValidator } from '~/server/v2/lib/z-validator';
+import { addInspectionItemRequestSchema } from './add/request-schema';
+import { addInspectionItem } from './add/usecase';
+import { copyInspectionItemsRequestSchema } from './copy/request-schema';
+import { copyInspectionItems } from './copy/usecase';
+import { deleteInspectionItemRequestSchema } from './delete/request-schema';
+import { deleteInspectionItem } from './delete/usecase';
+import { listInspectionItemsRequestSchema } from './list/request-schema';
+import { listInspectionItems } from './list/usecase';
+import { listInspectionItemDetailsRequestSchema } from './list-details/request-schema';
+import { listInspectionItemDetails } from './list-details/usecase';
+import { listInspectionTypesRequestSchema } from './list-types/request-schema';
+import { listInspectionTypes } from './list-types/usecase';
+import { reorderInspectionItemsRequestSchema } from './reorder/request-schema';
+import { reorderInspectionItems } from './reorder/usecase';
+import { updateInspectionItemRequestSchema } from './update/request-schema';
+import { updateInspectionItem } from './update/usecase';
 
 const app = new Hono<{ Variables: Variables }>();
 
@@ -37,10 +37,7 @@ app
           inspectionType,
         });
       } catch (error) {
-        console.error(
-          '[inspection/items/list-inspection-items]Database query error for',
-          error,
-        );
+        console.error('[inspection/items/list]Database query error for', error);
         throw new HTTPException(500, {
           message: '点検項目の取得中にエラーが発生しました。',
         });
@@ -70,7 +67,7 @@ app
         });
       } catch (error) {
         console.error(
-          '[inspection/items/list-inspection-item-details]Error occurred while fetching inspection item details:',
+          '[inspection/items/list-details]Error occurred while fetching inspection item details:',
           error,
         );
         throw new HTTPException(500, {
@@ -123,7 +120,7 @@ app
       return c.json(row);
     } catch (error) {
       console.error(
-        '[inspection/items/add-inspection-item]Error occurred while adding inspection item.',
+        '[inspection/items/add]Error occurred while adding inspection item.',
         error,
       );
       throw new HTTPException(500, {
@@ -170,7 +167,7 @@ app
         });
       } catch (error) {
         console.error(
-          '[inspection/items/update-inspection-item]Error occurred while updating inspection item.',
+          '[inspection/items/update]Error occurred while updating inspection item.',
           error,
         );
         throw new HTTPException(500, {
@@ -199,7 +196,7 @@ app
         return c.body(null, 204);
       } catch (error) {
         console.error(
-          '[inspection/items/delete-inspection-item]Error occurred while deleting Inspection Result Data.',
+          '[inspection/items/delete]Error occurred while deleting Inspection Result Data.',
           error,
         );
         throw new HTTPException(500, {
@@ -227,10 +224,7 @@ app
         });
         return c.body(null, 204);
       } catch (error) {
-        console.error(
-          '[inspection/items/copy-inspection-items]Transaction failed:',
-          error,
-        );
+        console.error('[inspection/items/copy]Transaction failed:', error);
         throw new HTTPException(500, {
           message: '点検項目のコピー中にエラーが発生しました。',
         });
@@ -248,10 +242,7 @@ app
         await reorderInspectionItems({ facilityCode, updatedItems });
         return c.body(null, 204);
       } catch (error) {
-        console.error(
-          '[inspection/items/save-sorted-inspection-items]Transaction failed:',
-          error,
-        );
+        console.error('[inspection/items/reorder]Transaction failed:', error);
         throw new HTTPException(500, {
           message: '点検項目の並び順の保存中にエラーが発生しました。',
         });
@@ -273,7 +264,7 @@ app
         return c.json(result);
       } catch (error) {
         console.error(
-          '[inspection/items/list-inspection-types]Error fetching inspection types:',
+          '[inspection/items/list-types]Error fetching inspection types:',
           error,
         );
         throw new HTTPException(500, {

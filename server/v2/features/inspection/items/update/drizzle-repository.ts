@@ -1,10 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
-import {
-  type NumericValue,
-  toNumericColumn,
-} from '~/server/v2/features/inspection/items/lib/to-numeric-column';
+import { type NumericValue, toNumericColumn } from '../lib/to-numeric-column';
 
 export interface UpdateInspectionItemRowParams {
   facilityCode: string;

@@ -1,7 +1,7 @@
 import {
   type CopyInspectionItemRowsParams,
   copyInspectionItemRows,
-} from '~/server/v2/features/inspection/items/copy/drizzle-repository';
+} from './drizzle-repository';
 
 export type CopyInspectionItemsParams = CopyInspectionItemRowsParams;
 

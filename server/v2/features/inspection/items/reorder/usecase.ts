@@ -1,7 +1,7 @@
 import {
   type UpdateInspectionItemRowsParams,
   updateInspectionItemRows,
-} from '~/server/v2/features/inspection/items/reorder/drizzle-repository';
+} from './drizzle-repository';
 
 export type ReorderInspectionItemsParams = UpdateInspectionItemRowsParams;
 
