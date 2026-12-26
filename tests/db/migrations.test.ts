@@ -30,6 +30,7 @@ const describeDatabase = async (client: PGlite) => {
   return { columns, constraints, indexes };
 };
 
+// DBを2つ作るため、CIでは既定の5秒を超えることがある
 it('空のDBにすべてのマイグレーションを適用すると、schema.tsと同じ形になる', async () => {
   const migrated = await createDatabase();
 
@@ -48,7 +49,7 @@ it('空のDBにすべてのマイグレーションを適用すると、schema.t
 
   await migrated.close();
   await expected.close();
-});
+}, 30_000);
 
 it('適用済みと記録しているDBがあるため、0000のファイルは変わっていない', async () => {
   const file = await readFile(
