@@ -14,9 +14,12 @@
     "postinstall": "nuxt prepare",
     "start": "node ./.output/server/index.mjs",
     "test": "vitest",
+    "build:e2e": "FRONTEND_URL=http://localhost:3100 NUXT_PUBLIC_RECAPTCHA_SITEKEY=e2e nuxt build",
+    "test:e2e": "playwright test",
     "lint": "biome ci .",
     "typecheck": "nuxi typecheck",
-    "typecheck:server": "tsc --noEmit -p tsconfig.server-v2.json"
+    "typecheck:server": "tsc --noEmit -p tsconfig.server-v2.json",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",
@@ -46,6 +49,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@playwright/test": "~1.63.0",
     "@types/bcrypt": "^6.0.0",
     "@types/dotenv": "^6.1.1",
     "@types/jsonwebtoken": "^9.0.7",

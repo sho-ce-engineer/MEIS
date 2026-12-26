@@ -59,7 +59,7 @@ Vue側（frontend）のテストは現時点で未整備。
 - **ローカル開発でのメール送信（Resend）**:開発時に招待メール等の送信を動作確認する際は、実在アドレス宛に送らず、必ず`to`をResend予約のテストアドレス（例: `delivered@resend.dev`）に差し替えて実行する
 
 ## 作業の手順
-着手・コミット・PRの決まりは、[.claude/skills/](.claude/skills/)の`start-work`・`commit`・`pull-request`を参照
+着手・コミット・PR・本番に出すときの決まりは、[.claude/skills/](.claude/skills/)の`start-work`・`commit`・`pull-request`・`release`を参照
 
 ## 参考文献
 FWもしくはライブラリについて調べる際は、以下のような公式ソースをベースに検討すること。
