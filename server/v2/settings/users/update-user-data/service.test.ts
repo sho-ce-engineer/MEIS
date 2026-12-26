@@ -9,7 +9,7 @@ vi.mock('~/server/db', () => ({
   },
 }));
 
-vi.mock('bcrypt', () => ({
+vi.mock('bcryptjs', () => ({
   default: {
     hash: (...args: unknown[]) => hashMock(...args),
   },
