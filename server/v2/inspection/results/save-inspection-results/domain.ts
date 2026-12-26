@@ -5,7 +5,6 @@ export const saveInspectionResultsRequestSchema = z.object({
     .array(
       z.object({
         resultId: z.string().min(1),
-        userId: z.string().min(1),
         inspectionItemId: z.string().min(1),
         equipmentId: z.string().min(1),
         equipmentSerialNumber: z.string().min(1),
