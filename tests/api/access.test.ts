@@ -53,20 +53,17 @@ describe('ログインの確認', () => {
     expect(status).toBe(401);
   });
 
-  it('削除済みのユーザーは、施設のデータを読めない', async () => {
+  it.each(routes)('削除済みのユーザーの %s %s は401', async (method, path) => {
     await addUser(db, {
       userId: 'deletedA',
       facilityCode: 'A',
+      userRole: 'admin',
       deletedAt: '2026-01-01T00:00:00Z',
     });
 
-    const { status, body } = await request('GET', '/equipment/types', {
-      as: 'deletedA',
-    });
+    const { status } = await request(method, path, { as: 'deletedA' });
 
-    expect(status).toBeGreaterThanOrEqual(400);
-    expect(status).toBeLessThan(500);
-    expect(body).not.toBeInstanceOf(Array);
+    expect(status).toBe(401);
   });
 });
 
