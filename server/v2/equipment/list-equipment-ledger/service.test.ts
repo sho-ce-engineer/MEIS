@@ -1,4 +1,7 @@
+import type { Query, SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
+import type { ListEquipmentLedgerParams } from './service';
 
 const selectMock = vi.fn();
 
@@ -95,5 +98,83 @@ describe('listEquipmentLedger', () => {
     await expect(listEquipmentLedger(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
+  });
+
+  describe('絞り込み', () => {
+    // 一覧と件数の両方のクエリに渡されたWHERE句を、実際のSQLに変換して返す
+    async function captureWhere(
+      params: Partial<ListEquipmentLedgerParams>,
+    ): Promise<{ list: Query; total: Query }> {
+      const listFromMock = mockListQuery([]);
+      const totalWhereMock = vi.fn().mockResolvedValue([{ total: 0 }]);
+      const totalFromMock = vi.fn().mockReturnValue({ where: totalWhereMock });
+      selectMock
+        .mockReturnValueOnce({ from: listFromMock })
+        .mockReturnValueOnce({ from: totalFromMock });
+
+      const { listEquipmentLedger } = await import('./service');
+      await listEquipmentLedger({ ...baseParams, ...params });
+
+      const dialect = new PgDialect();
+      const listWhereMock = listFromMock.mock.results[0]?.value.where;
+      return {
+        list: dialect.sqlToQuery(listWhereMock.mock.calls[0][0] as SQL),
+        total: dialect.sqlToQuery(totalWhereMock.mock.calls[0]?.[0] as SQL),
+      };
+    }
+
+    it.each([
+      ['equipmentStatus', 'equipment_status', 'active'],
+      [
+        'equipmentMaintenanceContract',
+        'equipment_maintenance_contract',
+        '加入',
+      ],
+    ])('%sは完全一致で絞り込む', async (key, column, value) => {
+      const { list, total } = await captureWhere({
+        filterCriteria: { [key]: value },
+      });
+
+      expect(list.sql).toContain(`"equipment_ledger"."${column}" = $2`);
+      expect(list.params).toEqual(['FAC001', value]);
+      expect(total).toEqual(list);
+    });
+
+    it.each([
+      ['equipmentId', 'equipment_id'],
+      ['equipmentType', 'equipment_type'],
+      ['equipmentManufacturer', 'equipment_manufacturer'],
+      ['equipmentName', 'equipment_name'],
+      ['equipmentModel', 'equipment_model'],
+      ['equipmentSerialNumber', 'equipment_serial_number'],
+    ])('%sは部分一致で絞り込む', async (key, column) => {
+      const { list, total } = await captureWhere({
+        filterCriteria: { [key]: 'abc' },
+      });
+
+      expect(list.sql).toContain(`"equipment_ledger"."${column}" ilike $2`);
+      expect(list.params).toEqual(['FAC001', '%abc%']);
+      expect(total).toEqual(list);
+    });
+
+    it('searchは機器名称の部分一致で絞り込む', async () => {
+      const { list } = await captureWhere({ search: 'ポンプ' });
+
+      expect(list.sql).toContain(
+        '"equipment_ledger"."equipment_name" ilike $2',
+      );
+      expect(list.params).toEqual(['FAC001', '%ポンプ%']);
+    });
+
+    it('空の値は条件に含めない', async () => {
+      const { list } = await captureWhere({
+        filterCriteria: {
+          equipmentStatus: '',
+          equipmentMaintenanceContract: null,
+        },
+      });
+
+      expect(list.params).toEqual(['FAC001']);
+    });
   });
 });

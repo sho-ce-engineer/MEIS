@@ -27,6 +27,11 @@ const FILTER_COLUMN_MAP = {
   equipmentMaintenanceContract: equipmentLedger.equipmentMaintenanceContract,
 } as const;
 
+// 決まった値から選ぶ項目。部分一致だと、activeでinactiveも、加入で未加入も当てはまってしまう
+const EXACT_MATCH_FILTER_KEYS: ReadonlySet<string> = new Set<
+  keyof typeof FILTER_COLUMN_MAP
+>(['equipmentStatus', 'equipmentMaintenanceContract']);
+
 export type FilterCriteria = Partial<
   Record<keyof typeof FILTER_COLUMN_MAP, string | null>
 >;
@@ -51,7 +56,11 @@ function buildFilterConditions(
     if (!value) continue;
     const column = FILTER_COLUMN_MAP[key as keyof typeof FILTER_COLUMN_MAP];
     if (!column) continue;
-    conditions.push(ilike(column, `%${value}%`));
+    conditions.push(
+      EXACT_MATCH_FILTER_KEYS.has(key)
+        ? eq(column, value)
+        : ilike(column, `%${value}%`),
+    );
   }
 
   if (search) {
