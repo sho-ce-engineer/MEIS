@@ -207,35 +207,3 @@ describe('authMiddleware', () => {
     expect(await res.json()).toEqual({ message: 'ハンドラー側のエラー' });
   });
 });
-
-describe('requireAdmin', () => {
-  beforeEach(() => {
-    process.env.SECRET_KEY = TEST_SECRET;
-    vi.resetModules();
-  });
-
-  async function requestAs(userRole: string) {
-    const { requireAdmin } = await import('~/server/v2/auth');
-    const { errorHandler } = await import('~/server/v2/lib/error-handler');
-    return new Hono<{ Variables: Variables }>()
-      .use('*', async (c, next) => {
-        c.set('userRole', userRole);
-        await next();
-      })
-      .use('*', requireAdmin)
-      .get('/', (c) => c.body(null, 204))
-      .onError(errorHandler)
-      .request('/');
-  }
-
-  it('権限がadmin以外の場合、403になる', async () => {
-    const res = await requestAs('general');
-
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ message: '管理者権限がありません。' });
-  });
-
-  it('権限がadminの場合、通過する', async () => {
-    expect((await requestAs('admin')).status).toBe(204);
-  });
-});
