@@ -1,0 +1,58 @@
+name: Release
+
+# 本番に出す。Actionsの画面の「Run workflow」から、リポジトリの持ち主が手で動かす。
+# releaseブランチをmainの最新まで進めると、Renderの自動デプロイが動く
+on:
+  workflow_dispatch:
+    inputs:
+      backup_done:
+        description: DBのバックアップを作った（マイグレーションがあるときだけ必要）
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # releaseブランチを進めるのに使う
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: releaseをmainまで進める
+        env:
+          BACKUP_DONE: ${{ inputs.backup_done }}
+        run: |
+          # 出す版は、ボタンを押したときのmain（GITHUB_SHA）に固定する
+          before=$(git rev-parse origin/release)
+          if [ "$before" = "$GITHUB_SHA" ]; then
+            echo "出す変更はありません。releaseは最新です" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$before" "$GITHUB_SHA"; then
+            echo "::error::releaseに、mainに無いコミットがあります。原因を確かめてください"
+            exit 1
+          fi
+
+          migrations=$(git diff --name-only "$before" "$GITHUB_SHA" -- 'drizzle/*.sql')
+          {
+            echo "## 出す変更"
+            git log --format='- %h %s' "$before..$GITHUB_SHA"
+            echo
+            echo "## 適用するマイグレーション"
+            if [ -n "$migrations" ]; then sed 's/^/- /' <<<"$migrations"; else echo "なし"; fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$migrations" ] && [ "$BACKUP_DONE" != "true" ]; then
+            echo "::error::マイグレーションがあります。DBのバックアップを作り、チェックを付けてもう一度実行してください"
+            exit 1
+          fi
+
+          git push origin "$GITHUB_SHA:refs/heads/release"
