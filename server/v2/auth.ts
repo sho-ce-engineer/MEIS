@@ -39,14 +39,3 @@ export const authMiddleware: MiddlewareHandler<{
 
   await next();
 };
-
-/** authMiddlewareが取った権限を見るので、必ずその後に置く */
-export const requireAdmin: MiddlewareHandler<{
-  Variables: Variables;
-}> = async (c, next) => {
-  if (c.get('userRole') !== 'admin') {
-    throw new HTTPException(403, { message: '管理者権限がありません。' });
-  }
-
-  await next();
-};
