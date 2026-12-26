@@ -36,44 +36,30 @@ export const getInvitation = async ({ inviteCode }: GetInvitationParams) => {
   return row;
 };
 
-export interface AddFacilityParams {
-  facilityCode: string;
-  facilityName: string;
-}
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export const addFacility = async ({
-  facilityCode,
-  facilityName,
-}: AddFacilityParams) => {
-  await db
-    .insert(facilities)
-    .values({ facilityCode, facilityName })
-    .onConflictDoNothing({ target: facilities.facilityCode });
-};
-
-export interface AddUserParams {
-  userId: string;
+interface InsertUserParams {
   userEmail: string;
-  password: string;
+  hashedPassword: string;
   userName: string;
   facilityCode: string;
   userRole: string;
 }
 
-export const addUser = async ({
-  userId,
-  userEmail,
-  password,
-  userName,
-  facilityCode,
-  userRole,
-}: AddUserParams) => {
-  const hashedPassword = await bcrypt.hash(password, 10);
-
-  const [row] = await db
+const insertUser = async (
+  tx: Transaction,
+  {
+    userEmail,
+    hashedPassword,
+    userName,
+    facilityCode,
+    userRole,
+  }: InsertUserParams,
+) => {
+  const [row] = await tx
     .insert(users)
     .values({
-      userId,
+      userId: crypto.randomUUID(),
       userEmail,
       password: hashedPassword,
       userName,
@@ -87,19 +73,75 @@ export const addUser = async ({
       facilityCode: users.facilityCode,
       userRole: users.userRole,
     });
+  if (!row) {
+    throw new Error('Inserted user was not returned');
+  }
 
   return row;
 };
 
-export interface UpdateInvitationAsUsedParams {
+export interface AddUserWithFacilityParams {
+  userEmail: string;
+  password: string;
+  userName: string;
+  facilityName: string;
+}
+
+export const addUserWithFacility = async ({
+  userEmail,
+  password,
+  userName,
+  facilityName,
+}: AddUserWithFacilityParams) => {
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  return await db.transaction(async (tx) => {
+    const facilityCode = crypto.randomUUID();
+    await tx.insert(facilities).values({ facilityCode, facilityName });
+
+    return await insertUser(tx, {
+      userEmail,
+      hashedPassword,
+      userName,
+      facilityCode,
+      userRole: 'admin',
+    });
+  });
+};
+
+export interface AddInvitedUserParams {
+  userEmail: string;
+  password: string;
+  userName: string;
+  facilityCode: string;
+  userRole: string;
   inviteCode: string;
 }
 
-export const updateInvitationAsUsed = async ({
+export const addInvitedUser = async ({
+  userEmail,
+  password,
+  userName,
+  facilityCode,
+  userRole,
   inviteCode,
-}: UpdateInvitationAsUsedParams) => {
-  await db
-    .update(invitations)
-    .set({ inviteCode: sql`CONCAT('USED_', ${invitations.inviteCode})` })
-    .where(eq(invitations.inviteCode, inviteCode));
+}: AddInvitedUserParams) => {
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  return await db.transaction(async (tx) => {
+    const newUser = await insertUser(tx, {
+      userEmail,
+      hashedPassword,
+      userName,
+      facilityCode,
+      userRole,
+    });
+
+    await tx
+      .update(invitations)
+      .set({ inviteCode: sql`CONCAT('USED_', ${invitations.inviteCode})` })
+      .where(eq(invitations.inviteCode, inviteCode));
+
+    return newUser;
+  });
 };
