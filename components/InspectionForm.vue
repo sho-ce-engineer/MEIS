@@ -205,26 +205,10 @@ import { format } from 'date-fns';
 import InspectionCustomCheck from '../components/Ui/InspectionCustomCheck.vue';
 import InspectionCustomDate from '../components/Ui/InspectionCustomDate.vue';
 import InspectionCustomNumber from '../components/Ui/InspectionCustomNumber.vue';
-
-interface EquipmentDetails {
-  equipmentType: string;
-  equipmentName: string;
-  equipmentModel: string;
-  equipmentSerialNumber: string;
-}
-
-interface InspectionItem {
-  inspectionItemId: string;
-  inspectionItem: string;
-  inspectionItemDescription: string;
-  inspectionComponentType: string;
-  suffix?: string;
-  min?: number;
-  max?: number;
-  lowerLimit?: number;
-  upperLimit?: number;
-  inspectionItemCategory?: string;
-}
+import type {
+  EquipmentDetails,
+  InspectionItem,
+} from '../composables/useInspectionEntry';
 
 // Props
 const props = defineProps({
@@ -244,14 +228,19 @@ const props = defineProps({
 const Alert = defineEmits(['alert']);
 
 // Reactive references
-const inputEquipmentId = ref('');
-const equipment = ref<EquipmentDetails | null>(null);
-const inspectionItems = ref<InspectionItem[] | null>(null);
-const inputResult = ref<Record<string, any>>({});
+const {
+  inputEquipmentId,
+  equipment,
+  inspectionItems,
+  inputResult,
+  inputNotes,
+  disabled,
+  clearEntry,
+  trackEquipment,
+} = useInspectionEntry();
 const userId = ref(props.users[0].id);
 const userName = ref(props.users[0].name);
 const loading = ref(false);
-const disabled = ref(true);
 const confirmationDialog = ref(false);
 
 //点検日取得
@@ -300,6 +289,7 @@ const fetchEquipmentIdItems = async () => {
 
 // APIから機器情報を取得する関数
 const fetchEquipmentDetails = async () => {
+  const isSameEquipment = trackEquipment();
   loading.value = true;
   try {
     const response = await $fetch<EquipmentDetails>(
@@ -311,9 +301,11 @@ const fetchEquipmentDetails = async () => {
         },
       },
     );
+    if (!isSameEquipment()) return;
     equipment.value = response || null;
     disabled.value = false;
   } catch (error) {
+    if (!isSameEquipment()) return;
     Alert(
       'alert',
       getApiErrorMessage(
@@ -340,6 +332,7 @@ const fetchInspectionItems = async () => {
     return;
   }
 
+  const isSameEquipment = trackEquipment();
   loading.value = true;
   try {
     const response = await $fetch<InspectionItem[]>(
@@ -353,8 +346,10 @@ const fetchInspectionItems = async () => {
       },
     );
 
+    if (!isSameEquipment()) return;
     inspectionItems.value = response;
   } catch (error) {
+    if (!isSameEquipment()) return;
     console.error('[InspectionForm] Error fetching inspection items:', error);
     Alert(
       'alert',
@@ -402,15 +397,6 @@ const generateInspectionResultId = (inspectionItemId: string) => {
 };
 
 //Notesの読み取り
-const inputNotes = ref<Record<string, { notes: string }>>({});
-
-// 初期化時に各点検項目IDに対する備考を空のオブジェクトで初期化
-if (inspectionItems.value) {
-  for (const item of inspectionItems.value) {
-    inputNotes.value[item.inspectionItemId] = { notes: '' };
-  }
-}
-
 const handleNotesFieldValue = (inspectionItemId: string, value: string) => {
   // 初期化されていない場合に備えて確認
   if (!inputNotes.value[inspectionItemId]) {
@@ -496,10 +482,7 @@ const saveInspectionResults = async () => {
 const formDataReset = () => {
   date.value = new Date();
   inputEquipmentId.value = '';
-  equipment.value = null;
-  inspectionItems.value = null;
-  inputResult.value = {};
-  disabled.value = true;
+  clearEntry();
 };
 onMounted(() => {
   fetchEquipmentIdItems();
