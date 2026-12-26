@@ -1,26 +1,19 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { DatabaseError, DrizzleQueryError } from '~/server/db';
-import { sendMail } from '~/server/mail/send-mail';
-import { generateInviteCode } from '~/server/utils/generateInviteCode';
-import { makeInvitationMailTxt } from '~/server/utils/makeInviteMailText';
 import type { Variables } from '~/server/v2/auth/middleware';
 import { requireAdmin } from '~/server/v2/auth/require-admin';
 import { zValidator } from '~/server/v2/lib/z-validator';
-import {
-  listUsers,
-  type SortOrder,
-  type SortRow,
-} from '~/server/v2/settings/admin/list-users/service';
-import { updateUserRole } from '~/server/v2/settings/admin/update-role/service';
-import { deleteUserRequestSchema } from './admin/delete-user/domain';
-import { deleteUser } from './admin/delete-user/service';
-import { inviteUserRequestSchema } from './admin/invite-user/domain';
-import { addInvitation, getInviterName } from './admin/invite-user/service';
-import { listUsersRequestSchema } from './admin/list-users/domain';
-import { updateUserRoleRequestSchema } from './admin/update-role/domain';
-import { updateUserDataRequestSchema } from './users/update-user-data/domain';
-import { updateUserData } from './users/update-user-data/service';
+import { deleteUserRequestSchema } from './delete-user/request-schema';
+import { deleteUser } from './delete-user/usecase';
+import { inviteUserRequestSchema } from './invite-user/request-schema';
+import { inviteUser } from './invite-user/usecase';
+import { listUsersRequestSchema } from './list-users/request-schema';
+import { listUsers, type SortOrder, type SortRow } from './list-users/usecase';
+import { updateProfileRequestSchema } from './update-profile/request-schema';
+import { updateProfile } from './update-profile/usecase';
+import { updateUserRoleRequestSchema } from './update-user-role/request-schema';
+import { updateUserRole } from './update-user-role/usecase';
 
 const ALLOWED_SORT_KEYS: SortRow[] = ['userName', 'userRole'];
 
@@ -137,38 +130,15 @@ const app = new Hono<{ Variables: Variables }>()
 
       const { email, userRole } = c.req.valid('json');
 
-      let invitedByUserName: Awaited<ReturnType<typeof getInviterName>>;
+      let result: Awaited<ReturnType<typeof inviteUser>>;
 
       try {
-        invitedByUserName = await getInviterName({
-          userId: invitedByUserId,
-          facilityCode,
-        });
-      } catch (error) {
-        console.error('[settings/invite]Error getting inviter name:', error);
-        throw new HTTPException(500, {
-          message: 'サーバーエラーが発生しました。',
-        });
-      }
-
-      if (!invitedByUserName) {
-        console.error(
-          `[settings/invite]Inviter not found for user_id: ${invitedByUserId}`,
-        );
-        throw new HTTPException(500, {
-          message: 'サーバーエラーが発生しました。',
-        });
-      }
-
-      const inviteCode = generateInviteCode();
-
-      try {
-        await addInvitation({
+        result = await inviteUser({
           email,
-          facilityCode,
           userRole,
+          facilityCode,
+          facilityName,
           invitedByUserId,
-          inviteCode,
         });
       } catch (error) {
         console.error('[settings/invite]Error invite User:', error);
@@ -177,26 +147,7 @@ const app = new Hono<{ Variables: Variables }>()
         });
       }
 
-      const inviteMailOption = makeInvitationMailTxt({
-        facilityName,
-        invitedByUserName,
-        inviteCode,
-      });
-
-      const subject =
-        'クラウド医療機器管理M.E.I.S｜施設から招待状が届きました！';
-      try {
-        await sendMail(
-          email,
-          subject,
-          inviteMailOption.text,
-          inviteMailOption.html,
-        );
-      } catch (error) {
-        console.error(
-          '[settings/sendMail]Error send invite mail to User:',
-          error,
-        );
+      if (!result.isMailSent) {
         throw new HTTPException(500, {
           message:
             '招待メールの送信に失敗しました。招待情報は保存されています。管理者に連絡してください。',
@@ -208,16 +159,16 @@ const app = new Hono<{ Variables: Variables }>()
   //general
   .patch(
     '/user-data',
-    zValidator('json', updateUserDataRequestSchema),
+    zValidator('json', updateProfileRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
       const userId = c.get('userId');
 
       const { userName, userEmail, password } = c.req.valid('json');
-      let result: Awaited<ReturnType<typeof updateUserData>>;
+      let result: Awaited<ReturnType<typeof updateProfile>>;
 
       try {
-        result = await updateUserData({
+        result = await updateProfile({
           userId,
           facilityCode,
           userName,

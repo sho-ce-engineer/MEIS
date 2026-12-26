@@ -6,8 +6,8 @@ import equipmentRouter from '~/server/v2/features/equipment/router';
 import inspectionRouter from '~/server/v2/features/inspection/router';
 import issuesRouter from '~/server/v2/features/issues/router';
 import notificationsRouter from '~/server/v2/features/notifications/router';
+import settingsRouter from '~/server/v2/features/settings/router';
 import { errorHandler } from '~/server/v2/lib/error-handler';
-import settingsRouter from '~/server/v2/settings/router';
 import type { ApiError } from '~/types/api-error';
 
 /** v2のAPIの組み立て。実行環境（Nuxtなど）の入口から読み込む */

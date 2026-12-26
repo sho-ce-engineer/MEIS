@@ -1,19 +1,19 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { users } from '~/server/db/schema';
 
-export interface UpdateUserRoleParams {
+export interface UpdateUserRoleRowParams {
   facilityCode: string;
   targetUserId: string;
   newUserRole: string;
 }
 
-export const updateUserRole = async ({
+export const updateUserRoleRow = async ({
   facilityCode,
   targetUserId,
   newUserRole,
-}: UpdateUserRoleParams) => {
-  const [row] = await db
+}: UpdateUserRoleRowParams) => {
+  const [row] = await getDb()
     .update(users)
     .set({
       userRole: newUserRole,
