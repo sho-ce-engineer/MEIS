@@ -118,7 +118,7 @@ XLSXファイルインポート機能を実装し、既存のExcel台帳から�
 | Nuxt3 Server API    | バックエンドを別フレームワークで構築することも検討したが、異なる言語・設計を並行して学習しながら開発を進めることは現実的でないと判断。<br>Nuxt3のServer APIを採用し、フロント・バックを同一プロジェクトで完結させることで開発速度と学習コストのバランスを取った。 |
 | JWT (jsonwebtoken)  | ステートレスな認証設計。Cookie（HttpOnly / Secure）で管理しXSSリスクを低減                                                                                         |
 | @sidebase/nuxt-auth | Nuxt3向けの認証基盤として採用                                                                                                                          |
-| bcrypt              | パスワードのハッシュ化。平文保存なし                                                                                                                         |
+| bcryptjs            | パスワードのハッシュ化。平文保存なし                                                                                                                         |
 | nuxt-security       | HTTPヘッダーのセキュリティ強化                                                                                                                          |
 
 ### データベース・インフラ
