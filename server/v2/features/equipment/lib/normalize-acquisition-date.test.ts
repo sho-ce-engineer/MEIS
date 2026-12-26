@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeAcquisitionDate } from './normalizeAcquisitionDate';
+import { normalizeAcquisitionDate } from './normalize-acquisition-date';
 
 describe('normalizeAcquisitionDate', () => {
   it.each([

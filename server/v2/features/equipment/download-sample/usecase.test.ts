@@ -9,7 +9,7 @@ describe('sampleLedgerFileExists', () => {
   it('ファイルが存在する場合、trueを返す', async () => {
     vi.spyOn(fs, 'existsSync').mockReturnValue(true);
 
-    const { sampleLedgerFileExists } = await import('./service');
+    const { sampleLedgerFileExists } = await import('./usecase');
 
     expect(sampleLedgerFileExists()).toBe(true);
   });
@@ -17,7 +17,7 @@ describe('sampleLedgerFileExists', () => {
   it('ファイルが存在しない場合、falseを返す', async () => {
     vi.spyOn(fs, 'existsSync').mockReturnValue(false);
 
-    const { sampleLedgerFileExists } = await import('./service');
+    const { sampleLedgerFileExists } = await import('./usecase');
 
     expect(sampleLedgerFileExists()).toBe(false);
   });
@@ -35,7 +35,7 @@ describe('createSampleLedgerReadStream', () => {
       .mockReturnValue({} as any);
 
     const { createSampleLedgerReadStream, SAMPLE_LEDGER_FILE_PATH } =
-      await import('./service');
+      await import('./usecase');
 
     createSampleLedgerReadStream();
 

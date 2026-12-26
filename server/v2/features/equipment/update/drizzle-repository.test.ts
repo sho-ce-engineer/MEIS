@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const updateMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     update: (...args: unknown[]) => updateMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -14,7 +14,7 @@ const baseParams = {
   facilityCode: 'FAC001',
 };
 
-describe('updateEquipment', () => {
+describe('updateEquipmentRow', () => {
   it('DB正常応答の場合、更新後の行を返す', async () => {
     const returningMock = vi
       .fn()
@@ -25,9 +25,9 @@ describe('updateEquipment', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateEquipment } = await import('./service');
+    const { updateEquipmentRow } = await import('./drizzle-repository');
 
-    await expect(updateEquipment(baseParams)).resolves.toEqual({
+    await expect(updateEquipmentRow(baseParams)).resolves.toEqual({
       equipmentId: 'EQ001',
       equipmentName: '人工呼吸器A',
     });
@@ -42,9 +42,9 @@ describe('updateEquipment', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateEquipment } = await import('./service');
+    const { updateEquipmentRow } = await import('./drizzle-repository');
 
-    await expect(updateEquipment(baseParams)).resolves.toBeUndefined();
+    await expect(updateEquipmentRow(baseParams)).resolves.toBeUndefined();
   });
 
   it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
@@ -53,8 +53,10 @@ describe('updateEquipment', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateEquipment } = await import('./service');
+    const { updateEquipmentRow } = await import('./drizzle-repository');
 
-    await expect(updateEquipment(baseParams)).rejects.toThrow('DB接続エラー');
+    await expect(updateEquipmentRow(baseParams)).rejects.toThrow(
+      'DB接続エラー',
+    );
   });
 });

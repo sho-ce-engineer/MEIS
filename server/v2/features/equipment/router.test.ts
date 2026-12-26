@@ -5,55 +5,55 @@ import { DatabaseError, DrizzleQueryError } from '~/server/db';
 import type { Variables } from '~/server/v2/auth/middleware';
 
 const listEquipmentTypesMock = vi.fn();
-const listEquipmentManufacturerMock = vi.fn();
-const listEquipmentIdMock = vi.fn();
+const listEquipmentManufacturersMock = vi.fn();
+const listEquipmentIdsMock = vi.fn();
 const listEquipmentModelsMock = vi.fn();
-const getEquipmentDetailsMock = vi.fn();
+const getEquipmentMock = vi.fn();
 const addEquipmentMock = vi.fn();
 const updateEquipmentMock = vi.fn();
 const importEquipmentMock = vi.fn();
-const listEquipmentLedgerMock = vi.fn();
+const listEquipmentMock = vi.fn();
 const sampleLedgerFileExistsMock = vi.fn();
 const createSampleLedgerReadStreamMock = vi.fn();
 
-vi.mock('~/server/v2/equipment/list-equipment-types/service', () => ({
+vi.mock('./list-types/usecase', () => ({
   listEquipmentTypes: (...args: unknown[]) => listEquipmentTypesMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/list-equipment-manufacturer/service', () => ({
-  listEquipmentManufacturer: (...args: unknown[]) =>
-    listEquipmentManufacturerMock(...args),
+vi.mock('./list-manufacturers/usecase', () => ({
+  listEquipmentManufacturers: (...args: unknown[]) =>
+    listEquipmentManufacturersMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/list-equipment-id/service', () => ({
-  listEquipmentId: (...args: unknown[]) => listEquipmentIdMock(...args),
+vi.mock('./list-ids/usecase', () => ({
+  listEquipmentIds: (...args: unknown[]) => listEquipmentIdsMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/list-equipment-models/service', () => ({
+vi.mock('./list-models/usecase', () => ({
   listEquipmentModels: (...args: unknown[]) => listEquipmentModelsMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/get-equipment-details/service', () => ({
-  getEquipmentDetails: (...args: unknown[]) => getEquipmentDetailsMock(...args),
+vi.mock('./get/usecase', () => ({
+  getEquipment: (...args: unknown[]) => getEquipmentMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/add-equipment/service', () => ({
+vi.mock('./add/usecase', () => ({
   addEquipment: (...args: unknown[]) => addEquipmentMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/update-equipment/service', () => ({
+vi.mock('./update/usecase', () => ({
   updateEquipment: (...args: unknown[]) => updateEquipmentMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/import-equipment/service', () => ({
+vi.mock('./import/usecase', () => ({
   importEquipment: (...args: unknown[]) => importEquipmentMock(...args),
 }));
 
-vi.mock('~/server/v2/equipment/list-equipment-ledger/service', () => ({
-  listEquipmentLedger: (...args: unknown[]) => listEquipmentLedgerMock(...args),
+vi.mock('./list/usecase', () => ({
+  listEquipment: (...args: unknown[]) => listEquipmentMock(...args),
 }));
 
-vi.mock('./download-sample-xlsx-ledger/service', () => ({
+vi.mock('./download-sample/usecase', () => ({
   sampleLedgerFileExists: () => sampleLedgerFileExistsMock(),
   createSampleLedgerReadStream: () => createSampleLedgerReadStreamMock(),
 }));
@@ -196,15 +196,15 @@ describe('equipment router: 取得系のHTTPメソッド', () => {
 describe('equipment router: GET /manufacturer', () => {
   beforeEach(() => {
     vi.resetModules();
-    listEquipmentManufacturerMock.mockReset();
+    listEquipmentManufacturersMock.mockReset();
   });
 
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('認証済み・DB正常応答の場合、200でlistEquipmentManufacturerの結果を返す', async () => {
-    listEquipmentManufacturerMock.mockResolvedValue([
+  it('認証済み・DB正常応答の場合、200でlistEquipmentManufacturersの結果を返す', async () => {
+    listEquipmentManufacturersMock.mockResolvedValue([
       { equipmentManufacturer: 'メーカーA' },
     ]);
 
@@ -213,13 +213,13 @@ describe('equipment router: GET /manufacturer', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual([{ equipmentManufacturer: 'メーカーA' }]);
-    expect(listEquipmentManufacturerMock).toHaveBeenCalledWith({
+    expect(listEquipmentManufacturersMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
     });
   });
 
   it('認証済み・DBエラーの場合、500になる', async () => {
-    listEquipmentManufacturerMock.mockRejectedValue(new Error('DB接続エラー'));
+    listEquipmentManufacturersMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/equipment/manufacturer');
@@ -240,14 +240,14 @@ describe('equipment router: GET /manufacturer', () => {
     const res = await app.request('/equipment/manufacturer');
 
     expect(res.status).toBe(401);
-    expect(listEquipmentManufacturerMock).not.toHaveBeenCalled();
+    expect(listEquipmentManufacturersMock).not.toHaveBeenCalled();
   });
 });
 
 describe('equipment router: GET /id', () => {
   beforeEach(() => {
     vi.resetModules();
-    listEquipmentIdMock.mockReset();
+    listEquipmentIdsMock.mockReset();
   });
 
   afterEach(() => {
@@ -255,7 +255,7 @@ describe('equipment router: GET /id', () => {
   });
 
   it('認証済み・DB正常応答の場合、200でequipmentIdを平坦化した配列を返す', async () => {
-    listEquipmentIdMock.mockResolvedValue([
+    listEquipmentIdsMock.mockResolvedValue([
       { equipmentId: 'EQ001' },
       { equipmentId: 'EQ002' },
     ]);
@@ -265,13 +265,13 @@ describe('equipment router: GET /id', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(['EQ001', 'EQ002']);
-    expect(listEquipmentIdMock).toHaveBeenCalledWith({
+    expect(listEquipmentIdsMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
     });
   });
 
   it('該当する機器が無い場合、404になる', async () => {
-    listEquipmentIdMock.mockResolvedValue([]);
+    listEquipmentIdsMock.mockResolvedValue([]);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/equipment/id');
@@ -280,7 +280,7 @@ describe('equipment router: GET /id', () => {
   });
 
   it('認証済み・DBエラーの場合、500になる', async () => {
-    listEquipmentIdMock.mockRejectedValue(new Error('DB接続エラー'));
+    listEquipmentIdsMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/equipment/id');
@@ -301,7 +301,7 @@ describe('equipment router: GET /id', () => {
     const res = await app.request('/equipment/id');
 
     expect(res.status).toBe(401);
-    expect(listEquipmentIdMock).not.toHaveBeenCalled();
+    expect(listEquipmentIdsMock).not.toHaveBeenCalled();
   });
 });
 
@@ -399,15 +399,15 @@ describe('equipment router: POST /details', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    getEquipmentDetailsMock.mockReset();
+    getEquipmentMock.mockReset();
   });
 
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('認証済み・バリデーション成功・DB正常応答の場合、200でgetEquipmentDetailsの結果を返す', async () => {
-    getEquipmentDetailsMock.mockResolvedValue({
+  it('認証済み・バリデーション成功・DB正常応答の場合、200でgetEquipmentの結果を返す', async () => {
+    getEquipmentMock.mockResolvedValue({
       equipmentName: '人工呼吸器A',
       equipmentModel: 'VT100',
       equipmentSerialNumber: 'SN-12345',
@@ -428,14 +428,14 @@ describe('equipment router: POST /details', () => {
       equipmentSerialNumber: 'SN-12345',
       equipmentType: 'Diagnostic',
     });
-    expect(getEquipmentDetailsMock).toHaveBeenCalledWith({
+    expect(getEquipmentMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
       equipmentId: 'EQ001',
     });
   });
 
   it('該当する機器が無い場合、404になる', async () => {
-    getEquipmentDetailsMock.mockResolvedValue(undefined);
+    getEquipmentMock.mockResolvedValue(undefined);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/equipment/details', {
@@ -448,7 +448,7 @@ describe('equipment router: POST /details', () => {
   });
 
   it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    getEquipmentDetailsMock.mockRejectedValue(new Error('DB接続エラー'));
+    getEquipmentMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/equipment/details', {
@@ -469,7 +469,7 @@ describe('equipment router: POST /details', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(getEquipmentDetailsMock).not.toHaveBeenCalled();
+    expect(getEquipmentMock).not.toHaveBeenCalled();
   });
 
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
@@ -489,7 +489,7 @@ describe('equipment router: POST /details', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(getEquipmentDetailsMock).not.toHaveBeenCalled();
+    expect(getEquipmentMock).not.toHaveBeenCalled();
   });
 });
 
@@ -928,15 +928,15 @@ describe('equipment router: POST /import', () => {
 describe('equipment router: POST /ledger', () => {
   beforeEach(() => {
     vi.resetModules();
-    listEquipmentLedgerMock.mockReset();
+    listEquipmentMock.mockReset();
   });
 
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('認証済み・パラメータ省略時、デフォルト値でlistEquipmentLedgerの結果を返す', async () => {
-    listEquipmentLedgerMock.mockResolvedValue({
+  it('認証済み・パラメータ省略時、デフォルト値でlistEquipmentの結果を返す', async () => {
+    listEquipmentMock.mockResolvedValue({
       items: [{ equipmentId: 'EQ001' }],
       total: 1,
     });
@@ -953,7 +953,7 @@ describe('equipment router: POST /ledger', () => {
       items: [{ equipmentId: 'EQ001' }],
       total: 1,
     });
-    expect(listEquipmentLedgerMock).toHaveBeenCalledWith({
+    expect(listEquipmentMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
       page: 1,
       itemsPerPage: 10,
@@ -965,7 +965,7 @@ describe('equipment router: POST /ledger', () => {
   });
 
   it('不正なsortRow・sortOrderが渡された場合、デフォルトにフォールバックする', async () => {
-    listEquipmentLedgerMock.mockResolvedValue({ items: [], total: 0 });
+    listEquipmentMock.mockResolvedValue({ items: [], total: 0 });
 
     const app = await buildAppWithFacilityCode('FAC001');
     await app.request('/equipment/ledger', {
@@ -977,7 +977,7 @@ describe('equipment router: POST /ledger', () => {
       }),
     });
 
-    expect(listEquipmentLedgerMock).toHaveBeenCalledWith(
+    expect(listEquipmentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         sortRow: 'equipmentId',
         sortOrder: 'asc',
@@ -986,7 +986,7 @@ describe('equipment router: POST /ledger', () => {
   });
 
   it('page・itemsPerPage・search・filterCriteriaが指定通り渡される', async () => {
-    listEquipmentLedgerMock.mockResolvedValue({ items: [], total: 0 });
+    listEquipmentMock.mockResolvedValue({ items: [], total: 0 });
 
     const app = await buildAppWithFacilityCode('FAC001');
     await app.request('/equipment/ledger', {
@@ -1000,7 +1000,7 @@ describe('equipment router: POST /ledger', () => {
       }),
     });
 
-    expect(listEquipmentLedgerMock).toHaveBeenCalledWith(
+    expect(listEquipmentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         page: 2,
         itemsPerPage: 5,
@@ -1011,7 +1011,7 @@ describe('equipment router: POST /ledger', () => {
   });
 
   it('DBエラーの場合、500になる', async () => {
-    listEquipmentLedgerMock.mockRejectedValue(new Error('DB接続エラー'));
+    listEquipmentMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/equipment/ledger', {
@@ -1040,6 +1040,6 @@ describe('equipment router: POST /ledger', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(listEquipmentLedgerMock).not.toHaveBeenCalled();
+    expect(listEquipmentMock).not.toHaveBeenCalled();
   });
 });

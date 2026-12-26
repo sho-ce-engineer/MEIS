@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const insertMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     insert: (...args: unknown[]) => insertMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -14,13 +14,13 @@ const baseParams = {
   facilityCode: 'FAC001',
 };
 
-describe('addEquipment', () => {
+describe('insertEquipmentRow', () => {
   it('DB正常応答の場合、受け取ったパラメータでINSERTする', async () => {
     const valuesMock = vi.fn().mockResolvedValue(undefined);
     insertMock.mockReturnValue({ values: valuesMock });
 
-    const { addEquipment } = await import('./service');
-    await addEquipment(baseParams);
+    const { insertEquipmentRow } = await import('./drizzle-repository');
+    await insertEquipmentRow(baseParams);
 
     expect(valuesMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -43,9 +43,9 @@ describe('addEquipment', () => {
       );
     insertMock.mockReturnValue({ values: valuesMock });
 
-    const { addEquipment } = await import('./service');
+    const { insertEquipmentRow } = await import('./drizzle-repository');
 
-    await expect(addEquipment(baseParams)).rejects.toMatchObject({
+    await expect(insertEquipmentRow(baseParams)).rejects.toMatchObject({
       cause: { code: '23505' },
     });
   });
