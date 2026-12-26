@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 
 const listInspectionTypesMock = vi.fn();
 const deleteInspectionItemMock = vi.fn();
@@ -114,7 +114,7 @@ describe('inspection/items router: POST /types', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -191,7 +191,7 @@ describe('inspection/items router: DELETE /', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -270,7 +270,7 @@ describe('inspection/items router: PUT /sorted', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -363,7 +363,7 @@ describe('inspection/items router: POST /details', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -455,7 +455,7 @@ describe('inspection/items router: POST /list', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -576,7 +576,7 @@ describe('inspection/items router: POST /', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -667,7 +667,7 @@ describe('inspection/items router: POST /copy', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -807,7 +807,7 @@ describe('inspection/items router: PUT /', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: itemsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()

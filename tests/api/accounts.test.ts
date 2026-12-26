@@ -22,7 +22,7 @@ const signup = (overrides: object = {}) =>
 
 /** next-authがログインのときに呼ぶ、本人確認の処理 */
 const login = async (password: string, email = 'new@example.com') => {
-  const { authOptions } = await import('~/server/v2/auth/authOptions');
+  const { authOptions } = await import('~/server/v2/auth/auth-options');
   const [provider] = authOptions.providers;
   const { authorize } = (
     provider as unknown as {

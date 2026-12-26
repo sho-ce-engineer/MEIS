@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import { errorHandler } from '~/server/v2/lib/error-handler';
 import { requireAdmin } from './require-admin';
 

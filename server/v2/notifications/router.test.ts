@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 
 const getUnreadCountMock = vi.fn();
 const listAnnouncementsMock = vi.fn();
@@ -66,7 +66,7 @@ describe('notifications router: /unread-count', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: notificationsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -143,7 +143,7 @@ describe('notifications router: /announcements', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: notificationsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -223,7 +223,7 @@ describe('notifications router: /already-read', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: notificationsRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()

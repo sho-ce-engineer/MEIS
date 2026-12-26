@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { verifyRecaptcha } from './verifyRecaptcha';
+import { verifyRecaptcha } from './verify-recaptcha';
 
 const fetchMock = vi.fn();
 

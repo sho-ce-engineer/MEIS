@@ -2,8 +2,8 @@ import type { MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { decode } from 'next-auth/jwt';
-import { AUTH_COOKIE_NAME, authSecret } from '~/server/v2/auth/authOptions';
-import { getSessionUser } from '~/server/v2/auth/get-session/service';
+import { AUTH_COOKIE_NAME, authSecret } from '~/server/v2/auth/auth-options';
+import { getSessionUser } from '~/server/v2/auth/drizzle-repository';
 
 export type Variables = {
   userId: string;

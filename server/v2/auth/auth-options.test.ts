@@ -9,15 +9,12 @@ const verifyRecaptchaMock = vi.fn();
 const getUserCredentialMock = vi.fn();
 const getSessionUserMock = vi.fn();
 
-vi.mock('~/server/v2/auth/lib/verifyRecaptcha', () => ({
+vi.mock('~/server/v2/lib/verify-recaptcha', () => ({
   verifyRecaptcha: (...args: unknown[]) => verifyRecaptchaMock(...args),
 }));
 
-vi.mock('~/server/v2/auth/add-session/service', () => ({
+vi.mock('~/server/v2/auth/drizzle-repository', () => ({
   getUserCredential: (...args: unknown[]) => getUserCredentialMock(...args),
-}));
-
-vi.mock('~/server/v2/auth/get-session/service', () => ({
   getSessionUser: (...args: unknown[]) => getSessionUserMock(...args),
 }));
 
@@ -26,7 +23,7 @@ type Authorize = (
 ) => Promise<User | null>;
 
 const loadAuthOptions = async () => {
-  const { authOptions } = await import('./authOptions');
+  const { authOptions } = await import('./auth-options');
   return authOptions;
 };
 
@@ -53,7 +50,7 @@ describe('authOptions: 設定値', () => {
   it('SECRET_KEYが設定されていないとモジュール読み込み時にエラーになる', async () => {
     vi.stubEnv('SECRET_KEY', '');
 
-    await expect(import('./authOptions')).rejects.toThrow(
+    await expect(import('./auth-options')).rejects.toThrow(
       'SECRET_KEY is not configured',
     );
   });

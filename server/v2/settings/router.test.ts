@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseError, DrizzleQueryError } from '~/server/db';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 
 process.env.RESEND_API_KEY ??= 'test-resend-api-key';
 process.env.EMAIL_SERVICE_USER ??= 'test@example.com';

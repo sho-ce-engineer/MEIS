@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import { addIssueRequestSchema } from '~/server/v2/issues/add-issue/domain';
 import { addIssue } from '~/server/v2/issues/add-issue/service';
 import { getTodayIssuesCount } from '~/server/v2/issues/count-today-issues/service';
