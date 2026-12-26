@@ -21,5 +21,4 @@ description: MEISでコミットするときの決まり。git commitの前、�
   - 対象は、`api`や`web`などのレイヤー。機能まで書くときは`web/inspection`のようにする
   - 大きなPJのissueなら`<type>(<対象>/<PJの略>): <まとめ>`
 - 本文は、何をしたかを日本語の箇条書きで短く書く。なぜそうしたかは、PRの本文に書く
-- AIの署名（`Co-Authored-By`、生成ツールの名前やリンク）を入れない。作者にもAIの名前を使わない
-  - squashでマージすると、作者の名前が`Co-authored-by`として`main`に残るため
+- AIが作ったコミットには、メッセージの最後にAIの署名（`Co-Authored-By`）を入れる
