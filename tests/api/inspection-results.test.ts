@@ -139,6 +139,61 @@ describe('点検結果の保存と履歴', () => {
       await listDates({ filterCriteria: { equipmentId: 'ME-001' } }),
     ).toEqual(['2026-04-03', '2026-04-01']);
   });
+
+  it.each([
+    ['別の番号', 'SN-NEW'],
+    ['空', null],
+  ])('台帳の製造番号を%sに変えても、過去の点検が、点検したときの番号のまま残る', async (_, equipmentSerialNumber) => {
+    await save([buildResult('外観', 'OK')]);
+
+    const { status } = await request('PUT', '/equipment/update', {
+      as: 'userA',
+      body: {
+        updatedItem: {
+          equipmentId: 'ME-001',
+          equipmentName: '輸液ポンプ',
+          equipmentSerialNumber,
+        },
+      },
+    });
+
+    expect(status).toBe(204);
+    const { items, total } = await listHistory();
+    expect(total).toBe(1);
+    expect(items).toMatchObject([
+      { equipmentId: 'ME-001', equipmentSerialNumber: 'SN-ME-001' },
+    ]);
+  });
+
+  it('製造番号の絞り込みは、台帳の今の番号ではなく、点検したときの番号で探す', async () => {
+    await save([buildResult('外観', 'OK')]);
+    await request('PUT', '/equipment/update', {
+      as: 'userA',
+      body: {
+        updatedItem: {
+          equipmentId: 'ME-001',
+          equipmentName: '輸液ポンプ',
+          equipmentSerialNumber: 'SN-NEW',
+        },
+      },
+    });
+    await save([
+      buildResult('外観', 'NG', {
+        equipmentSerialNumber: 'SN-NEW',
+        inspectionDate: '2026-04-02T01:00:00.000Z',
+      }),
+    ]);
+    const listDates = async (equipmentSerialNumber: string) => {
+      const { items, total } = await listHistory({
+        filterCriteria: { equipmentSerialNumber },
+      });
+      expect(total).toBe(items.length);
+      return items.map((item) => item.inspectionDate);
+    };
+
+    expect(await listDates('SN-ME-001')).toEqual(['2026-04-01']);
+    expect(await listDates('SN-NEW')).toEqual(['2026-04-02']);
+  });
 });
 
 it('点検の件数は、日本時間の日付で数える', async () => {
