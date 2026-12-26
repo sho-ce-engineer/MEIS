@@ -7,8 +7,8 @@ const pool = new Pool({
   database: process.env.PGDATABASE,
   user: process.env.PGUSER,
   password: process.env.PGPASSWORD,
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  // テスト用のDBはSSLに対応していないため、PGSSLMODE=disableのときだけ外す
+  ssl:
+    process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
 });
 export default pool;
