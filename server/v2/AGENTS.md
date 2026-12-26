@@ -2,7 +2,7 @@
 
 決めた理由は [docs/decisions/](../../docs/decisions/README.md) のADRを参照。
 
-> 各機能は、前の構造（`{機能}/{API}/service.ts`・`domain.ts`）から、この規約の構造へ順に移している。まだ移していない機能を直すときは、その機能の今の構造に合わせる。
+> 新規登録（`auth/router.ts`・`auth/add-user/`）だけは、作り直すまで前の構造（`service.ts`・`domain.ts`）のままにしている。直すときは、今の構造に合わせる。
 
 ## 層の役割
 
@@ -61,7 +61,7 @@ server/v2/
 
 ## DB・ID・状態
 
-- DBの接続は、処理の中で`getDb()`から受け取る（`~/server/db`）。`db`を直接読み込まない
+- DBの接続は、処理の中で`getDb()`から受け取る（`~/server/db`）。モジュールの変数に入れて使い回さない
 - システムが作るIDは`crypto.randomUUID()`
 - リクエストをまたぐ状態を、サーバーのメモリにためない。サーバーのファイルも読まない（Cloudflare Workersへ移すため）
 
