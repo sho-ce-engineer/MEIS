@@ -2,20 +2,22 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Variables } from '~/server/v2/auth/middleware';
 
-const getUnreadCountMock = vi.fn();
+const countUnreadAnnouncementsMock = vi.fn();
 const listAnnouncementsMock = vi.fn();
-const markAsReadMock = vi.fn();
+const markAnnouncementAsReadMock = vi.fn();
 
-vi.mock('~/server/v2/notifications/get-unread-count/service', () => ({
-  getUnreadCount: (...args: unknown[]) => getUnreadCountMock(...args),
+vi.mock('./count-unread/usecase', () => ({
+  countUnreadAnnouncements: (...args: unknown[]) =>
+    countUnreadAnnouncementsMock(...args),
 }));
 
-vi.mock('~/server/v2/notifications/list-announcements/service', () => ({
+vi.mock('./list-announcements/usecase', () => ({
   listAnnouncements: (...args: unknown[]) => listAnnouncementsMock(...args),
 }));
 
-vi.mock('~/server/v2/notifications/mark-as-read/service', () => ({
-  markAsRead: (...args: unknown[]) => markAsReadMock(...args),
+vi.mock('./mark-read/usecase', () => ({
+  markAnnouncementAsRead: (...args: unknown[]) =>
+    markAnnouncementAsReadMock(...args),
 }));
 
 async function buildAppWithJwtPayload(userId: string) {
@@ -36,7 +38,7 @@ async function buildAppWithJwtPayload(userId: string) {
 describe('notifications router: /unread-count', () => {
   beforeEach(() => {
     vi.resetModules();
-    getUnreadCountMock.mockReset();
+    countUnreadAnnouncementsMock.mockReset();
   });
 
   afterEach(() => {
@@ -44,18 +46,20 @@ describe('notifications router: /unread-count', () => {
   });
 
   it('認証済み・DB正常応答の場合、200でunreadCountを返す', async () => {
-    getUnreadCountMock.mockResolvedValue(3);
+    countUnreadAnnouncementsMock.mockResolvedValue(3);
 
     const app = await buildAppWithJwtPayload('user-1');
     const res = await app.request('/notifications/unread-count');
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ unreadCount: 3 });
-    expect(getUnreadCountMock).toHaveBeenCalledWith('user-1');
+    expect(countUnreadAnnouncementsMock).toHaveBeenCalledWith({
+      userId: 'user-1',
+    });
   });
 
   it('認証済み・DBエラーの場合、500になる', async () => {
-    getUnreadCountMock.mockRejectedValue(new Error('DB接続エラー'));
+    countUnreadAnnouncementsMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithJwtPayload('user-1');
     const res = await app.request('/notifications/unread-count');
@@ -76,7 +80,7 @@ describe('notifications router: /unread-count', () => {
     const res = await app.request('/notifications/unread-count');
 
     expect(res.status).toBe(401);
-    expect(getUnreadCountMock).not.toHaveBeenCalled();
+    expect(countUnreadAnnouncementsMock).not.toHaveBeenCalled();
   });
 });
 
@@ -181,7 +185,7 @@ describe('notifications router: /already-read', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    markAsReadMock.mockReset();
+    markAnnouncementAsReadMock.mockReset();
   });
 
   afterEach(() => {
@@ -189,7 +193,7 @@ describe('notifications router: /already-read', () => {
   });
 
   it('認証済み・バリデーション成功・DB正常応答の場合、200で{success: true}を返す', async () => {
-    markAsReadMock.mockResolvedValue(undefined);
+    markAnnouncementAsReadMock.mockResolvedValue(undefined);
 
     const app = await buildAppWithJwtPayload('user-1');
     const res = await app.request('/notifications/already-read', {
@@ -200,7 +204,7 @@ describe('notifications router: /already-read', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
-    expect(markAsReadMock).toHaveBeenCalledWith({
+    expect(markAnnouncementAsReadMock).toHaveBeenCalledWith({
       userId: 'user-1',
       announcementId: 1,
       isViewed: true,
@@ -208,7 +212,7 @@ describe('notifications router: /already-read', () => {
   });
 
   it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    markAsReadMock.mockRejectedValue(new Error('DB接続エラー'));
+    markAnnouncementAsReadMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithJwtPayload('user-1');
     const res = await app.request('/notifications/already-read', {
@@ -237,7 +241,7 @@ describe('notifications router: /already-read', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(markAsReadMock).not.toHaveBeenCalled();
+    expect(markAnnouncementAsReadMock).not.toHaveBeenCalled();
   });
 
   it('notificationIdが数値でない場合、400になる（zValidatorの配線確認）', async () => {
@@ -249,6 +253,6 @@ describe('notifications router: /already-read', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(markAsReadMock).not.toHaveBeenCalled();
+    expect(markAnnouncementAsReadMock).not.toHaveBeenCalled();
   });
 });

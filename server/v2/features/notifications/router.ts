@@ -2,11 +2,11 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Variables } from '~/server/v2/auth/middleware';
 import { zValidator } from '~/server/v2/lib/z-validator';
-import { listAnnouncementsRequestSchema } from '~/server/v2/notifications/list-announcements/domain';
-import { listAnnouncements } from '~/server/v2/notifications/list-announcements/service';
-import { markAsReadRequestSchema } from '~/server/v2/notifications/mark-as-read/domain';
-import { markAsRead } from '~/server/v2/notifications/mark-as-read/service';
-import { getUnreadCount } from './get-unread-count/service';
+import { countUnreadAnnouncements } from './count-unread/usecase';
+import { listAnnouncementsRequestSchema } from './list-announcements/request-schema';
+import { listAnnouncements } from './list-announcements/usecase';
+import { markAnnouncementAsReadRequestSchema } from './mark-read/request-schema';
+import { markAnnouncementAsRead } from './mark-read/usecase';
 
 const app = new Hono<{ Variables: Variables }>();
 
@@ -39,10 +39,10 @@ app
     const userId = c.get('userId');
 
     try {
-      const unreadCount = await getUnreadCount(userId);
+      const unreadCount = await countUnreadAnnouncements({ userId });
       return c.json({ unreadCount });
     } catch (error) {
-      console.error('[get-unread-count]Error fetching unread count:', error);
+      console.error('[count-unread]Error fetching unread count:', error);
       throw new HTTPException(500, {
         message: '通知の読み込みに失敗しました。',
       });
@@ -50,13 +50,13 @@ app
   })
   .patch(
     '/already-read',
-    zValidator('json', markAsReadRequestSchema),
+    zValidator('json', markAnnouncementAsReadRequestSchema),
     async (c) => {
       const userId = c.get('userId');
       const { isViewed, notificationId } = c.req.valid('json');
 
       try {
-        await markAsRead({
+        await markAnnouncementAsRead({
           userId,
           announcementId: notificationId,
           isViewed,
@@ -64,7 +64,7 @@ app
         return c.json({ success: true });
       } catch (error) {
         console.error(
-          '[mark-as-read]Error updating or inserting notification:',
+          '[mark-read]Error updating or inserting notification:',
           error,
         );
         throw new HTTPException(500, {
