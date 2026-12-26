@@ -1,17 +1,32 @@
 import bcrypt from 'bcrypt';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const selectMock = vi.fn();
 const insertMock = vi.fn();
 const updateMock = vi.fn();
+const transactionMock = vi.fn();
+
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 vi.mock('~/server/db', () => ({
   db: {
     select: (...args: unknown[]) => selectMock(...args),
-    insert: (...args: unknown[]) => insertMock(...args),
-    update: (...args: unknown[]) => updateMock(...args),
+    transaction: (...args: unknown[]) => transactionMock(...args),
   },
 }));
+
+const tx = {
+  insert: (...args: unknown[]) => insertMock(...args),
+  update: (...args: unknown[]) => updateMock(...args),
+};
+
+beforeEach(() => {
+  transactionMock.mockImplementation(
+    async (callback: (transaction: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+  );
+});
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -99,129 +114,144 @@ describe('getInvitation', () => {
   });
 });
 
-describe('addFacility', () => {
-  it('施設コードと施設名でINSERTし、施設コードの重複時は何もしない設定になっている', async () => {
-    const onConflictDoNothingMock = vi.fn().mockResolvedValue(undefined);
-    const valuesMock = vi
-      .fn()
-      .mockReturnValue({ onConflictDoNothing: onConflictDoNothingMock });
-    insertMock.mockReturnValue({ values: valuesMock });
+const mockInsert = (returning: () => Promise<unknown>) => {
+  const valuesMock = vi.fn().mockImplementation(() =>
+    // 施設のINSERTはvaluesをそのままawaitし、ユーザーのINSERTはreturningまで呼ぶ
+    Object.assign(Promise.resolve(undefined), {
+      returning,
+    }),
+  );
+  insertMock.mockReturnValue({ values: valuesMock });
+  return valuesMock;
+};
 
-    const { addFacility } = await import('./service');
-    await addFacility({
-      facilityCode: 'facilitytesuto',
-      facilityName: 'テスト',
-    });
+const mockUpdate = (update: () => Promise<unknown>) => {
+  const whereMock = vi.fn().mockImplementation(update);
+  const setMock = vi.fn().mockReturnValue({ where: whereMock });
+  updateMock.mockReturnValue({ set: setMock });
+  return { setMock, whereMock };
+};
 
-    expect(valuesMock).toHaveBeenCalledWith({
-      facilityCode: 'facilitytesuto',
-      facilityName: 'テスト',
+const returnedUser = {
+  userId: 'user-1',
+  userEmail: 'new@test.com',
+  userName: '山田太郎',
+  facilityCode: 'FAC001',
+  userRole: 'admin',
+};
+
+describe('addUserWithFacility', () => {
+  const params = {
+    userEmail: 'new@test.com',
+    password: 'plain-password',
+    userName: '山田太郎',
+    facilityName: 'てすと',
+  };
+
+  it('施設コードとユーザーIDをUUIDで発行し、同じ施設コードで施設とadminユーザーをINSERTする', async () => {
+    const valuesMock = mockInsert(() => Promise.resolve([returnedUser]));
+
+    const { addUserWithFacility } = await import('./service');
+    await expect(addUserWithFacility(params)).resolves.toEqual(returnedUser);
+
+    const facility = valuesMock.mock.calls[0]?.[0];
+    const user = valuesMock.mock.calls[1]?.[0];
+    expect(facility).toEqual({
+      facilityCode: expect.stringMatching(UUID_V4),
+      facilityName: 'てすと',
     });
-    expect(onConflictDoNothingMock).toHaveBeenCalledWith(
-      expect.objectContaining({ target: expect.anything() }),
+    expect(user).toEqual(
+      expect.objectContaining({
+        userId: expect.stringMatching(UUID_V4),
+        userEmail: 'new@test.com',
+        userName: '山田太郎',
+        facilityCode: facility.facilityCode,
+        userRole: 'admin',
+      }),
+    );
+    expect(transactionMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('施設コードは登録のたびに新しく発行する', async () => {
+    const valuesMock = mockInsert(() => Promise.resolve([returnedUser]));
+
+    const { addUserWithFacility } = await import('./service');
+    await addUserWithFacility(params);
+    await addUserWithFacility(params);
+
+    expect(valuesMock.mock.calls[0]?.[0].facilityCode).not.toBe(
+      valuesMock.mock.calls[2]?.[0].facilityCode,
     );
   });
 
-  it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
-    const onConflictDoNothingMock = vi
-      .fn()
-      .mockRejectedValue(new Error('DB接続エラー'));
-    const valuesMock = vi
-      .fn()
-      .mockReturnValue({ onConflictDoNothing: onConflictDoNothingMock });
-    insertMock.mockReturnValue({ values: valuesMock });
+  it('パスワードはbcryptでハッシュ化してINSERTする', async () => {
+    const valuesMock = mockInsert(() => Promise.resolve([returnedUser]));
 
-    const { addFacility } = await import('./service');
+    const { addUserWithFacility } = await import('./service');
+    await addUserWithFacility(params);
 
-    await expect(
-      addFacility({ facilityCode: 'facilitytesuto', facilityName: 'テスト' }),
-    ).rejects.toThrow('DB接続エラー');
+    const { password } = valuesMock.mock.calls[1]?.[0] ?? {};
+    expect(password).toMatch(/^\$2b\$10\$/);
+    await expect(bcrypt.compare('plain-password', password)).resolves.toBe(
+      true,
+    );
+  });
+
+  it('ユーザーのINSERTが失敗した場合、エラーをそのまま伝播する', async () => {
+    mockInsert(() => Promise.reject(new Error('DB接続エラー')));
+
+    const { addUserWithFacility } = await import('./service');
+
+    await expect(addUserWithFacility(params)).rejects.toThrow('DB接続エラー');
+  });
+
+  it('INSERTしたユーザーが返らない場合、エラーにする', async () => {
+    mockInsert(() => Promise.resolve([]));
+
+    const { addUserWithFacility } = await import('./service');
+
+    await expect(addUserWithFacility(params)).rejects.toThrow(
+      'Inserted user was not returned',
+    );
   });
 });
 
-describe('addUser', () => {
-  const baseParams = {
-    userId: 'FAC00120260101090000',
+describe('addInvitedUser', () => {
+  const params = {
     userEmail: 'new@test.com',
     password: 'plain-password',
     userName: '山田太郎',
     facilityCode: 'FAC001',
     userRole: 'general',
+    inviteCode: 'code-1',
   };
 
-  it('パスワードをbcryptでハッシュ化してINSERTし、パスワードを含まない登録結果を返す', async () => {
-    const returned = {
-      userId: 'FAC00120260101090000',
-      userEmail: 'new@test.com',
-      userName: '山田太郎',
-      facilityCode: 'FAC001',
-      userRole: 'general',
-    };
-    const returningMock = vi.fn().mockResolvedValue([returned]);
-    const valuesMock = vi.fn().mockReturnValue({ returning: returningMock });
-    insertMock.mockReturnValue({ values: valuesMock });
+  it('招待の施設とロールでユーザーをINSERTし、同じトランザクションで招待コードを使用済みにする', async () => {
+    const valuesMock = mockInsert(() => Promise.resolve([returnedUser]));
+    const { setMock, whereMock } = mockUpdate(() => Promise.resolve(undefined));
 
-    const { addUser } = await import('./service');
-    const result = await addUser(baseParams);
+    const { addInvitedUser } = await import('./service');
+    await expect(addInvitedUser(params)).resolves.toEqual(returnedUser);
 
-    expect(result).toEqual(returned);
-    expect(result).not.toHaveProperty('password');
-
-    const inserted = valuesMock.mock.calls[0]?.[0];
-    expect(inserted).toEqual(
+    expect(valuesMock).toHaveBeenCalledTimes(1);
+    expect(valuesMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: 'FAC00120260101090000',
-        userEmail: 'new@test.com',
-        userName: '山田太郎',
+        userId: expect.stringMatching(UUID_V4),
         facilityCode: 'FAC001',
         userRole: 'general',
       }),
     );
-    expect(inserted.password).not.toBe('plain-password');
-    expect(inserted.password).toMatch(/^\$2b\$10\$/);
-    await expect(
-      bcrypt.compare('plain-password', inserted.password),
-    ).resolves.toBe(true);
-
-    const returningColumns = Object.keys(
-      returningMock.mock.calls[0]?.[0] ?? {},
-    );
-    expect(returningColumns).not.toContain('password');
-  });
-
-  it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
-    const returningMock = vi.fn().mockRejectedValue(new Error('DB接続エラー'));
-    const valuesMock = vi.fn().mockReturnValue({ returning: returningMock });
-    insertMock.mockReturnValue({ values: valuesMock });
-
-    const { addUser } = await import('./service');
-
-    await expect(addUser(baseParams)).rejects.toThrow('DB接続エラー');
-  });
-});
-
-describe('updateInvitationAsUsed', () => {
-  it('指定した招待コードを対象に、招待コードをUSED_付きへ更新する', async () => {
-    const whereMock = vi.fn().mockResolvedValue(undefined);
-    const setMock = vi.fn().mockReturnValue({ where: whereMock });
-    updateMock.mockReturnValue({ set: setMock });
-
-    const { updateInvitationAsUsed } = await import('./service');
-    await updateInvitationAsUsed({ inviteCode: 'code-1' });
-
     expect(setMock).toHaveBeenCalledWith({ inviteCode: expect.anything() });
     expect(whereMock).toHaveBeenCalledTimes(1);
+    expect(transactionMock).toHaveBeenCalledTimes(1);
   });
 
-  it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
-    const whereMock = vi.fn().mockRejectedValue(new Error('DB接続エラー'));
-    const setMock = vi.fn().mockReturnValue({ where: whereMock });
-    updateMock.mockReturnValue({ set: setMock });
+  it('招待コードの更新が失敗した場合、エラーをそのまま伝播する', async () => {
+    mockInsert(() => Promise.resolve([returnedUser]));
+    mockUpdate(() => Promise.reject(new Error('DB接続エラー')));
 
-    const { updateInvitationAsUsed } = await import('./service');
+    const { addInvitedUser } = await import('./service');
 
-    await expect(
-      updateInvitationAsUsed({ inviteCode: 'code-1' }),
-    ).rejects.toThrow('DB接続エラー');
+    await expect(addInvitedUser(params)).rejects.toThrow('DB接続エラー');
   });
 });
