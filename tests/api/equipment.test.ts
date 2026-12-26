@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { equipmentLedger } from '~/server/db/schema';
 import { addEquipment, addTwoFacilities } from '../support/seed';
 import { startApi } from '../support/startApi';
 
@@ -117,6 +118,42 @@ describe('台帳の一覧', () => {
     expect(both.items.map((item) => item.equipmentId)).toEqual(['ME-002']);
     expect(both.total).toBe(1);
   });
+
+  it.each([
+    ['equipmentType', '吸器'],
+    ['equipmentManufacturer', 'ヴィディ'],
+    ['equipmentSerialNumber', 'n-9'],
+  ])('%sも部分一致で絞り込む', async (key, value) => {
+    await addEquipment(db, {
+      equipmentId: 'ME-005',
+      facilityCode: 'A',
+      equipmentType: '人工呼吸器',
+      equipmentManufacturer: 'コヴィディエン',
+      equipmentSerialNumber: 'SN-999',
+    });
+
+    expect(await listLedgerIds({ filterCriteria: { [key]: value } })).toEqual([
+      'ME-005',
+    ]);
+  });
+
+  it('searchは機器名称の部分一致で絞り込む', async () => {
+    expect(await listLedgerIds({ search: 'ポンプ' })).toEqual([
+      'ME-001',
+      'ME-002',
+    ]);
+  });
+
+  it('空の値は、絞り込みの条件に含めない', async () => {
+    expect(
+      await listLedgerIds({
+        filterCriteria: {
+          equipmentStatus: '',
+          equipmentMaintenanceContract: null,
+        },
+      }),
+    ).toEqual(['ME-001', 'ME-002', 'ME-003']);
+  });
 });
 
 describe('台帳の、決まった値から選ぶ項目の絞り込み', () => {
@@ -188,6 +225,24 @@ describe('機器の更新', () => {
       equipmentSerialNumber: 'SN-001',
       equipmentType: 'シリンジポンプ',
     });
+  });
+
+  it('更新すると、更新日時が今の日時に変わる', async () => {
+    await db.update(equipmentLedger).set({ updatedAt: '2024-01-01T00:00:00Z' });
+    const startedAt = Date.now();
+
+    const { status } = await request('PUT', '/equipment/update', {
+      as: 'userA',
+      body: { updatedItem: { ...newEquipment, equipmentName: '変更後' } },
+    });
+
+    expect(status).toBe(204);
+    const [row] = await db
+      .select({ updatedAt: equipmentLedger.updatedAt })
+      .from(equipmentLedger);
+    const updatedAt = new Date(row?.updatedAt ?? 0).getTime();
+    expect(updatedAt).toBeGreaterThanOrEqual(startedAt);
+    expect(updatedAt).toBeLessThanOrEqual(Date.now());
   });
 
   it('他の施設の機器は、読むことも書き換えることもできない', async () => {
