@@ -1,7 +1,7 @@
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
 
-export interface AddEquipmentParams {
+export interface InsertEquipmentRowParams {
   equipmentId: string;
   equipmentName: string;
   equipmentModel?: string | null;
@@ -16,7 +16,7 @@ export interface AddEquipmentParams {
   equipmentStorageLocation?: string | null;
 }
 
-export const addEquipment = async ({
+export const insertEquipmentRow = async ({
   equipmentId,
   equipmentName,
   equipmentModel,
@@ -29,8 +29,8 @@ export const addEquipment = async ({
   equipmentNotes,
   equipmentMaintenanceContract,
   equipmentStorageLocation,
-}: AddEquipmentParams) => {
-  await db.insert(equipmentLedger).values({
+}: InsertEquipmentRowParams) => {
+  await getDb().insert(equipmentLedger).values({
     equipmentId,
     equipmentName,
     equipmentModel,

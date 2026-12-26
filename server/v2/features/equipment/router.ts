@@ -4,30 +4,30 @@ import { stream } from 'hono/streaming';
 import { DatabaseError, DrizzleQueryError } from '~/server/db';
 import type { Variables } from '~/server/v2/auth/middleware';
 import { zValidator } from '~/server/v2/lib/z-validator';
-import { addEquipmentRequestSchema } from './add-equipment/domain';
-import { addEquipment } from './add-equipment/service';
+import { addEquipmentRequestSchema } from './add/request-schema';
+import { addEquipment } from './add/usecase';
 import {
   createSampleLedgerReadStream,
   sampleLedgerFileExists,
-} from './download-sample-xlsx-ledger/service';
-import { listEquipmentDetailsRequestSchema } from './get-equipment-details/domain';
-import { getEquipmentDetails } from './get-equipment-details/service';
-import { importEquipmentRequestSchema } from './import-equipment/domain';
-import { importEquipment } from './import-equipment/service';
-import { listEquipmentId } from './list-equipment-id/service';
-import { listEquipmentLedgerRequestSchema } from './list-equipment-ledger/domain';
+} from './download-sample/usecase';
+import { getEquipmentRequestSchema } from './get/request-schema';
+import { getEquipment } from './get/usecase';
+import { importEquipmentRequestSchema } from './import/request-schema';
+import { importEquipment } from './import/usecase';
+import { listEquipmentRequestSchema } from './list/request-schema';
 import {
   type FilterCriteria,
-  listEquipmentLedger,
+  listEquipment,
   type SortOrder,
   type SortRow,
-} from './list-equipment-ledger/service';
-import { listEquipmentManufacturer } from './list-equipment-manufacturer/service';
-import { listEquipmentModelsRequestSchema } from './list-equipment-models/domain';
-import { listEquipmentModels } from './list-equipment-models/service';
-import { listEquipmentTypes } from './list-equipment-types/service';
-import { updateEquipmentRequestSchema } from './update-equipment/domain';
-import { updateEquipment } from './update-equipment/service';
+} from './list/usecase';
+import { listEquipmentIds } from './list-ids/usecase';
+import { listEquipmentManufacturers } from './list-manufacturers/usecase';
+import { listEquipmentModelsRequestSchema } from './list-models/request-schema';
+import { listEquipmentModels } from './list-models/usecase';
+import { listEquipmentTypes } from './list-types/usecase';
+import { updateEquipmentRequestSchema } from './update/request-schema';
+import { updateEquipment } from './update/usecase';
 
 const ALLOWED_SORT_KEYS: SortRow[] = [
   'equipmentId',
@@ -42,7 +42,7 @@ const ALLOWED_SORT_KEYS: SortRow[] = [
 const app = new Hono<{ Variables: Variables }>()
   .post(
     '/ledger',
-    zValidator('json', listEquipmentLedgerRequestSchema),
+    zValidator('json', listEquipmentRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
       const {
@@ -61,7 +61,7 @@ const app = new Hono<{ Variables: Variables }>()
         sortOrder === 'asc' || sortOrder === 'desc' ? sortOrder : 'asc';
 
       try {
-        const result = await listEquipmentLedger({
+        const result = await listEquipment({
           facilityCode,
           page,
           itemsPerPage,
@@ -72,10 +72,7 @@ const app = new Hono<{ Variables: Variables }>()
         });
         return c.json(result);
       } catch (error) {
-        console.error(
-          '[equipment/list-equipment-ledger]Error executing query:',
-          error,
-        );
+        console.error('[equipment/list]Error executing query:', error);
         throw new HTTPException(500, {
           message: 'データの取得に失敗しました。',
         });
@@ -84,18 +81,18 @@ const app = new Hono<{ Variables: Variables }>()
   )
   .post(
     '/details',
-    zValidator('json', listEquipmentDetailsRequestSchema),
+    zValidator('json', getEquipmentRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
       const { equipmentId } = c.req.valid('json');
 
-      let result: Awaited<ReturnType<typeof getEquipmentDetails>>;
+      let result: Awaited<ReturnType<typeof getEquipment>>;
 
       try {
-        result = await getEquipmentDetails({ facilityCode, equipmentId });
+        result = await getEquipment({ facilityCode, equipmentId });
       } catch (error) {
         console.error(
-          '[equipment/get-equipment-details]Error fetching Equipment Details:',
+          '[equipment/get]Error fetching Equipment Details:',
           error,
         );
         throw new HTTPException(500, {
@@ -129,7 +126,7 @@ const app = new Hono<{ Variables: Variables }>()
         });
       }
       console.error(
-        '[equipment/add-equipment]Error occurred while adding equipment:',
+        '[equipment/add]Error occurred while adding equipment:',
         error,
       );
       throw new HTTPException(500, {
@@ -152,7 +149,7 @@ const app = new Hono<{ Variables: Variables }>()
         result = await updateEquipment({ ...updatedItem, facilityCode });
       } catch (error) {
         console.error(
-          '[equipment/update-equipment]Error occurred while updating equipment:',
+          '[equipment/update]Error occurred while updating equipment:',
           error,
         );
         throw new HTTPException(500, {
@@ -179,7 +176,7 @@ const app = new Hono<{ Variables: Variables }>()
       try {
         await importEquipment({ facilityCode, ledgerData });
       } catch (error) {
-        console.error('[equipment/import-equipment]Transaction failed:', error);
+        console.error('[equipment/import]Transaction failed:', error);
         throw new HTTPException(500, {
           message: 'データのインポートに失敗しました。',
         });
@@ -198,7 +195,7 @@ const app = new Hono<{ Variables: Variables }>()
       return c.json(result);
     } catch (error) {
       console.error(
-        '[equipment/list-equipment-types]Error fetching Equipment Types:',
+        '[equipment/list-types]Error fetching Equipment Types:',
         error,
       );
       throw new HTTPException(500, {
@@ -210,11 +207,11 @@ const app = new Hono<{ Variables: Variables }>()
     const facilityCode = c.get('facilityCode');
 
     try {
-      const result = await listEquipmentManufacturer({ facilityCode });
+      const result = await listEquipmentManufacturers({ facilityCode });
       return c.json(result);
     } catch (error) {
       console.error(
-        '[equipment/list-equipment-manufacturer]Error fetching Equipment Manufacturer:',
+        '[equipment/list-manufacturers]Error fetching Equipment Manufacturer:',
         error,
       );
       throw new HTTPException(500, {
@@ -238,7 +235,7 @@ const app = new Hono<{ Variables: Variables }>()
         });
       } catch (error) {
         console.error(
-          '[equipment/list-equipment-models]Error fetching Equipment Models:',
+          '[equipment/list-models]Error fetching Equipment Models:',
           error,
         );
         throw new HTTPException(500, {
@@ -256,15 +253,12 @@ const app = new Hono<{ Variables: Variables }>()
   .get('/id', async (c) => {
     const facilityCode = c.get('facilityCode');
 
-    let result: Awaited<ReturnType<typeof listEquipmentId>>;
+    let result: Awaited<ReturnType<typeof listEquipmentIds>>;
 
     try {
-      result = await listEquipmentId({ facilityCode });
+      result = await listEquipmentIds({ facilityCode });
     } catch (error) {
-      console.error(
-        '[equipment/list-equipment-id]Error fetching Equipment Id:',
-        error,
-      );
+      console.error('[equipment/list-ids]Error fetching Equipment Id:', error);
       throw new HTTPException(500, {
         message: 'サーバーエラーが発生しました',
       });

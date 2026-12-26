@@ -1,17 +1,17 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
 
-export interface GetEquipmentDetailParams {
+export interface SelectEquipmentRowParams {
   facilityCode: string;
   equipmentId: string;
 }
 
-export const getEquipmentDetails = async ({
+export const selectEquipmentRow = async ({
   facilityCode,
   equipmentId,
-}: GetEquipmentDetailParams) => {
-  const [row] = await db
+}: SelectEquipmentRowParams) => {
+  const [row] = await getDb()
     .select({
       equipmentName: equipmentLedger.equipmentName,
       equipmentModel: equipmentLedger.equipmentModel,

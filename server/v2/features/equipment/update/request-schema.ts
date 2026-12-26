@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { equipmentFieldsSchema } from '~/server/v2/equipment/lib/equipmentFieldsSchema';
+import { equipmentFieldsSchema } from '../lib/equipment-fields-schema';
 
 export const updateEquipmentRequestSchema = z.object({
   updatedItem: equipmentFieldsSchema,

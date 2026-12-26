@@ -1,8 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
 
-export interface UpdateEquipmentParams {
+export interface UpdateEquipmentRowParams {
   equipmentId: string;
   equipmentName: string;
   equipmentModel?: string | null;
@@ -17,7 +17,7 @@ export interface UpdateEquipmentParams {
   equipmentStorageLocation?: string | null;
 }
 
-export const updateEquipment = async ({
+export const updateEquipmentRow = async ({
   equipmentId,
   equipmentName,
   equipmentModel,
@@ -30,8 +30,8 @@ export const updateEquipment = async ({
   equipmentNotes,
   equipmentMaintenanceContract,
   equipmentStorageLocation,
-}: UpdateEquipmentParams) => {
-  const [row] = await db
+}: UpdateEquipmentRowParams) => {
+  const [row] = await getDb()
     .update(equipmentLedger)
     .set({
       equipmentName,

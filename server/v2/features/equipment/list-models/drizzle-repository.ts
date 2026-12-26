@@ -1,17 +1,17 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
 
-export interface ListEquipmentModelParams {
+export interface SelectEquipmentModelRowsParams {
   facilityCode: string;
   equipmentType: string;
 }
 
-export async function listEquipmentModels({
+export async function selectEquipmentModelRows({
   facilityCode,
   equipmentType,
-}: ListEquipmentModelParams) {
-  const rows = await db
+}: SelectEquipmentModelRowsParams) {
+  const rows = await getDb()
     .selectDistinct({ equipmentModel: equipmentLedger.equipmentModel })
     .from(equipmentLedger)
     .where(

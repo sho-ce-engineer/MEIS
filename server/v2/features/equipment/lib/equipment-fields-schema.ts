@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeAcquisitionDate } from './normalizeAcquisitionDate';
+import { normalizeAcquisitionDate } from './normalize-acquisition-date';
 
 const optionalTextSchema = z.string().nullable().optional();
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const listEquipmentLedgerRequestSchema = z.object({
+export const listEquipmentRequestSchema = z.object({
   page: z.number().optional(),
   itemsPerPage: z.number().optional(),
   sortRow: z.string().optional(),

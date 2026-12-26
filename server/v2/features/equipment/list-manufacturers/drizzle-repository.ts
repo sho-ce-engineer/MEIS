@@ -1,15 +1,15 @@
 import { eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
 
-export interface ListEquipmentManufacturerParams {
+export interface SelectEquipmentManufacturerRowsParams {
   facilityCode: string;
 }
 
-export async function listEquipmentManufacturer({
+export async function selectEquipmentManufacturerRows({
   facilityCode,
-}: ListEquipmentManufacturerParams) {
-  const rows = await db
+}: SelectEquipmentManufacturerRowsParams) {
+  const rows = await getDb()
     .selectDistinct({
       equipmentManufacturer: equipmentLedger.equipmentManufacturer,
     })

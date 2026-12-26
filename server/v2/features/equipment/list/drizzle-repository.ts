@@ -1,6 +1,5 @@
-import { formatInTimeZone } from 'date-fns-tz';
 import { and, asc, count, desc, eq, ilike, type SQL } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
 
 const sortColumnMap = {
@@ -36,7 +35,7 @@ export type FilterCriteria = Partial<
   Record<keyof typeof FILTER_COLUMN_MAP, string | null>
 >;
 
-export interface ListEquipmentLedgerParams {
+export interface SelectEquipmentRowsParams {
   facilityCode: string;
   page: number;
   itemsPerPage: number;
@@ -45,6 +44,11 @@ export interface ListEquipmentLedgerParams {
   search?: string;
   filterCriteria: FilterCriteria;
 }
+
+export type CountEquipmentRowsParams = Pick<
+  SelectEquipmentRowsParams,
+  'facilityCode' | 'search' | 'filterCriteria'
+>;
 
 function buildFilterConditions(
   filterCriteria: FilterCriteria,
@@ -70,7 +74,17 @@ function buildFilterConditions(
   return conditions;
 }
 
-export async function listEquipmentLedger({
+const buildWhereCondition = ({
+  facilityCode,
+  search,
+  filterCriteria,
+}: CountEquipmentRowsParams) =>
+  and(
+    eq(equipmentLedger.facilityCode, facilityCode),
+    ...buildFilterConditions(filterCriteria, search),
+  );
+
+export async function selectEquipmentRows({
   facilityCode,
   page,
   itemsPerPage,
@@ -78,14 +92,10 @@ export async function listEquipmentLedger({
   sortOrder,
   search,
   filterCriteria,
-}: ListEquipmentLedgerParams) {
+}: SelectEquipmentRowsParams) {
   const orderFn = sortOrder === 'asc' ? asc : desc;
-  const whereCondition = and(
-    eq(equipmentLedger.facilityCode, facilityCode),
-    ...buildFilterConditions(filterCriteria, search),
-  );
 
-  const rows = await db
+  const rows = await getDb()
     .select({
       equipmentId: equipmentLedger.equipmentId,
       equipmentType: equipmentLedger.equipmentType,
@@ -99,23 +109,19 @@ export async function listEquipmentLedger({
         equipmentLedger.equipmentMaintenanceContract,
     })
     .from(equipmentLedger)
-    .where(whereCondition)
+    .where(buildWhereCondition({ facilityCode, search, filterCriteria }))
     .orderBy(orderFn(sortColumnMap[sortRow]))
     .limit(itemsPerPage)
     .offset((page - 1) * itemsPerPage);
 
-  const formattedRows = rows.map((row) => ({
-    ...row,
-    acquisitionDate: row.acquisitionDate
-      ? formatInTimeZone(row.acquisitionDate, 'Asia/Tokyo', 'yyyy-MM-dd')
-      : row.acquisitionDate,
-  }));
+  return rows;
+}
 
-  const [countRow] = await db
+export async function countEquipmentRows(params: CountEquipmentRowsParams) {
+  const [row] = await getDb()
     .select({ total: count() })
     .from(equipmentLedger)
-    .where(whereCondition);
-  const total = countRow?.total ?? 0;
+    .where(buildWhereCondition(params));
 
-  return { items: formattedRows, total };
+  return row?.total ?? 0;
 }
