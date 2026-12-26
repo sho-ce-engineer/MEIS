@@ -1,9 +1,15 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { announcements, userNotifications } from '~/server/db/schema';
 
-export async function getUnreadCount(userId: string) {
-  const result = await db
+export interface SelectUnreadAnnouncementRowsParams {
+  userId: string;
+}
+
+export const selectUnreadAnnouncementRows = ({
+  userId,
+}: SelectUnreadAnnouncementRowsParams) =>
+  getDb()
     .select({ id: announcements.id })
     .from(announcements)
     .leftJoin(
@@ -16,6 +22,3 @@ export async function getUnreadCount(userId: string) {
     .where(
       or(eq(userNotifications.isViewed, false), isNull(userNotifications.id)),
     );
-
-  return result.length;
-}

@@ -1,6 +1,5 @@
-import { formatInTimeZone } from 'date-fns-tz';
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { announcements, userNotifications } from '~/server/db/schema';
 
 const sortColumnMap = {
@@ -9,27 +8,24 @@ const sortColumnMap = {
   title: announcements.title,
 } as const;
 
-export type SortRow = keyof typeof sortColumnMap;
-export type SortOrder = 'asc' | 'desc';
-
-export interface ListAnnouncementsParams {
+export interface SelectAnnouncementRowsParams {
   page: number;
   itemsPerPage: number;
-  sortRow: SortRow;
-  sortOrder: SortOrder;
+  sortRow: keyof typeof sortColumnMap;
+  sortOrder: 'asc' | 'desc';
   userId: string;
 }
 
-export async function listAnnouncements({
+export const selectAnnouncementRows = ({
   page,
   itemsPerPage,
   sortRow,
   sortOrder,
   userId,
-}: ListAnnouncementsParams) {
+}: SelectAnnouncementRowsParams) => {
   const orderFn = sortOrder === 'asc' ? asc : desc;
 
-  const rows = await db
+  return getDb()
     .select({
       id: announcements.id,
       title: announcements.title,
@@ -52,16 +48,10 @@ export async function listAnnouncements({
     .orderBy(orderFn(sortColumnMap[sortRow]))
     .limit(itemsPerPage)
     .offset((page - 1) * itemsPerPage);
+};
 
-  const formattedRows = rows.map((row) => ({
-    ...row,
-    createdAt: row.createdAt
-      ? formatInTimeZone(row.createdAt, 'Asia/Tokyo', 'yyyy-MM-dd')
-      : row.createdAt,
-  }));
+export const countAnnouncementRows = async () => {
+  const [row] = await getDb().select({ total: count() }).from(announcements);
 
-  const [countRow] = await db.select({ total: count() }).from(announcements);
-  const total = countRow?.total ?? 0;
-
-  return { items: formattedRows, total };
-}
+  return row?.total ?? 0;
+};
