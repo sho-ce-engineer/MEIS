@@ -67,7 +67,7 @@ function buildFilterConditions(filterCriteria: FilterCriteria): SQL[] {
   if (filterCriteria.equipmentSerialNumber) {
     conditions.push(
       ilike(
-        equipmentLedger.equipmentSerialNumber,
+        inspectionResults.equipmentSerialNumber,
         `%${filterCriteria.equipmentSerialNumber}%`,
       ),
     );
@@ -135,10 +135,6 @@ export async function listInspectionHistory({
       equipmentLedger,
       and(
         eq(inspectionResults.equipmentId, equipmentLedger.equipmentId),
-        eq(
-          inspectionResults.equipmentSerialNumber,
-          equipmentLedger.equipmentSerialNumber,
-        ),
         eq(inspectionResults.facilityCode, equipmentLedger.facilityCode),
       ),
     )
@@ -191,10 +187,6 @@ export async function listInspectionHistory({
       equipmentLedger,
       and(
         eq(inspectionResults.equipmentId, equipmentLedger.equipmentId),
-        eq(
-          inspectionResults.equipmentSerialNumber,
-          equipmentLedger.equipmentSerialNumber,
-        ),
         eq(inspectionResults.facilityCode, equipmentLedger.facilityCode),
       ),
     )
