@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { stream } from 'hono/streaming';
 import { DatabaseError, DrizzleQueryError } from '~/server/db';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import { zValidator } from '~/server/v2/lib/z-validator';
 import { addEquipmentRequestSchema } from './add-equipment/domain';
 import { addEquipment } from './add-equipment/service';

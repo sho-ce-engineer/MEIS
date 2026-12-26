@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import itemsRouter from '~/server/v2/inspection/items/router';
 import resultsRouter from '~/server/v2/inspection/results/router';
 

@@ -1,10 +1,9 @@
 import bcrypt from 'bcryptjs';
 import type { AuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
-import { addSessionRequestSchema } from './add-session/domain';
-import { getUserCredential } from './add-session/service';
-import { getSessionUser } from './get-session/service';
-import { verifyRecaptcha } from './lib/verifyRecaptcha';
+import { verifyRecaptcha } from '~/server/v2/lib/verify-recaptcha';
+import { getSessionUser, getUserCredential } from './drizzle-repository';
+import { loginRequestSchema } from './login-request-schema';
 
 export const AUTH_COOKIE_NAME = 'auth.token';
 const SESSION_MAX_AGE_SECONDS = 60 * 60;
@@ -45,7 +44,7 @@ export const authOptions: AuthOptions = {
         recaptchaToken: { type: 'text' },
       },
       async authorize(credentials) {
-        const parsed = addSessionRequestSchema.safeParse(credentials);
+        const parsed = loginRequestSchema.safeParse(credentials);
         if (!parsed.success) {
           return null;
         }

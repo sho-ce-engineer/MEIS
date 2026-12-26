@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import { zValidator } from '~/server/v2/lib/z-validator';
 import { listAnnouncementsRequestSchema } from '~/server/v2/notifications/list-announcements/domain';
 import { listAnnouncements } from '~/server/v2/notifications/list-announcements/service';

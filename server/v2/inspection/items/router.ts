@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import { addInspectionItemRequestSchema } from '~/server/v2/inspection/items/add-inspection-item/domain';
 import { addInspectionItem } from '~/server/v2/inspection/items/add-inspection-item/service';
 import { copyInspectionItemsRequestSchema } from '~/server/v2/inspection/items/copy-inspection-items/domain';

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { except } from 'hono/combine';
-import { authMiddleware } from '~/server/v2/auth';
+import { authMiddleware } from '~/server/v2/auth/middleware';
 import authRouter from '~/server/v2/auth/router';
 import equipmentRouter from '~/server/v2/equipment/router';
 import inspectionRouter from '~/server/v2/inspection/router';
