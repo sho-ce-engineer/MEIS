@@ -23,8 +23,7 @@
 server/v2/
 ├── app.ts                          ← APIの組み立て（URL・middleware・各router・エラーの処理）
 ├── lib/                            ← v2全体で共有する部品
-├── auth/                           ← ログインの仕組み
-├── accounts/                       ← 新規登録（ログイン前に使う）
+├── auth/                           ← ログインの仕組み。新規登録（router.ts・add-user/）も、作り直すまでここに置く
 └── features/{機能}/
     ├── router.ts                   ← その機能の全APIのHTTPの部分
     ├── drizzle-shared-repository.ts ← 複数のAPIで使う問い合わせ（必要になったら作る）
