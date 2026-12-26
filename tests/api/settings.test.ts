@@ -1,4 +1,6 @@
+import bcrypt from 'bcryptjs';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { announcements, userNotifications } from '~/server/db/schema';
 import {
   addEquipment,
   addInspectionItem,
@@ -40,6 +42,18 @@ describe('メンバーの管理', () => {
 
     expect(items.map(({ userId }) => userId)).toEqual(['adminA', 'userA']);
     expect(total).toBe(2);
+  });
+
+  it('並び順とページを指定できる', async () => {
+    const { body } = await request('POST', '/settings/users', {
+      as: 'adminA',
+      body: { page: 2, itemsPerPage: 1, sortRow: 'userRole', sortOrder: 'asc' },
+    });
+
+    expect(body).toEqual({
+      items: [{ userId: 'userA', userName: 'userA', userRole: 'general' }],
+      total: 2,
+    });
   });
 
   it('権限の変更は、管理者用のAPIにすぐ反映される', async () => {
@@ -110,6 +124,46 @@ describe('メンバーの管理', () => {
       'adminB',
     ]);
   });
+
+  it('お知らせを読んだメンバーを削除すると、既読の記録も消える', async () => {
+    await db
+      .insert(announcements)
+      .values({ id: 1, title: 'お知らせ', message: '本文' });
+    await db.insert(userNotifications).values([
+      { userId: 'userA', announcementId: 1, isViewed: true },
+      { userId: 'adminA', announcementId: 1, isViewed: true },
+    ]);
+
+    const { status, body } = await deleteUser('userA');
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ deleteType: 'hard' });
+    const rows = await db.query.userNotifications.findMany();
+    expect(rows.map(({ userId }) => userId)).toEqual(['adminA']);
+  });
+});
+
+describe('メンバーの招待', () => {
+  it('招待した人と施設を、7日間の期限付きで保存する', async () => {
+    const { status } = await request('POST', '/settings/invitations', {
+      as: 'adminA',
+      body: { email: 'new@example.com', userRole: 'general' },
+    });
+
+    expect(status).toBe(204);
+    const invitations = await db.query.invitations.findMany();
+    expect(invitations).toMatchObject([
+      {
+        email: 'new@example.com',
+        facilityCode: 'A',
+        userRole: 'general',
+        invitedByUserId: 'adminA',
+      },
+    ]);
+    const sevenDaysLater = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    const expiresAt = new Date(invitations[0]?.expiresAt ?? 0).getTime();
+    expect(Math.abs(expiresAt - sevenDaysLater)).toBeLessThan(60_000);
+  });
 });
 
 describe('アカウント情報の更新', () => {
@@ -133,5 +187,25 @@ describe('アカウント情報の更新', () => {
     });
 
     expect(status).toBe(409);
+  });
+
+  it('パスワードは、入力したときだけ変わる', async () => {
+    const update = (password?: string) =>
+      request('PATCH', '/settings/user-data', {
+        as: 'userA',
+        body: { userName: 'userA', userEmail: 'userA@example.com', password },
+      });
+    const getPassword = async () => {
+      const users = await db.query.users.findMany();
+      return users.find(({ userId }) => userId === 'userA')?.password ?? '';
+    };
+
+    await update();
+    expect(await getPassword()).toBe('not-a-hash');
+
+    await update('new-password');
+    expect(await bcrypt.compare('new-password', await getPassword())).toBe(
+      true,
+    );
   });
 });
