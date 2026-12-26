@@ -1,4 +1,4 @@
-import { formatInTimeZone } from 'date-fns-tz';
+import { formatDate } from '../lib/format-date';
 import {
   countAnnouncementRows,
   type SelectAnnouncementRowsParams,
@@ -13,9 +13,7 @@ export const listAnnouncements = async (params: ListAnnouncementsParams) => {
 
   const items = rows.map((row) => ({
     ...row,
-    createdAt: row.createdAt
-      ? formatInTimeZone(row.createdAt, 'Asia/Tokyo', 'yyyy-MM-dd')
-      : row.createdAt,
+    createdAt: formatDate(row.createdAt),
   }));
 
   return { items, total };

@@ -256,32 +256,50 @@ export const userNotifications = pgTable(
       foreignColumns: [users.userId],
       name: 'user_notifications_user_id_fkey',
     }),
+    foreignKey({
+      columns: [table.announcementId],
+      foreignColumns: [announcements.id],
+      name: 'user_notifications_announcement_id_fkey',
+    }),
+    unique('user_notifications_user_id_announcement_id_key').on(
+      table.userId,
+      table.announcementId,
+    ),
   ],
 );
 
-export const announcements = pgTable('announcements', {
-  id: serial().primaryKey().notNull(),
-  title: varchar({ length: 255 }).notNull(),
-  message: text().notNull(),
-  importanceLevel: varchar('importance_level', { length: 50 })
-    .default('normal')
-    .notNull(),
-  isActive: boolean('is_active').default(true),
-  startsAt: timestamp('starts_at', {
-    withTimezone: true,
-    mode: 'string',
-  }).default(sql`CURRENT_TIMESTAMP`),
-  expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'string',
-  }).default(sql`CURRENT_TIMESTAMP`),
-  updatedAt: timestamp('updated_at', {
-    withTimezone: true,
-    mode: 'string',
-  }).default(sql`CURRENT_TIMESTAMP`),
-  audience: varchar({ length: 50 }).default('all').notNull(),
-});
+export const announcements = pgTable(
+  'announcements',
+  {
+    id: serial().primaryKey().notNull(),
+    title: varchar({ length: 255 }).notNull(),
+    message: text().notNull(),
+    importanceLevel: varchar('importance_level', { length: 50 })
+      .default('normal')
+      .notNull(),
+    isActive: boolean('is_active').default(true),
+    startsAt: timestamp('starts_at', {
+      withTimezone: true,
+      mode: 'string',
+    }).default(sql`CURRENT_TIMESTAMP`),
+    expiresAt: timestamp('expires_at', { withTimezone: true, mode: 'string' }),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'string',
+    }).default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: timestamp('updated_at', {
+      withTimezone: true,
+      mode: 'string',
+    }).default(sql`CURRENT_TIMESTAMP`),
+    audience: varchar({ length: 50 }).default('all').notNull(),
+  },
+  () => [
+    check(
+      'announcements_importance_level_check',
+      sql`importance_level IN ('low', 'normal', 'high')`,
+    ),
+  ],
+);
 
 export const issues = pgTable(
   'issues',

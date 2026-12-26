@@ -1,17 +1,26 @@
+import { AppError } from '~/server/v2/lib/app-error';
 import {
-  insertUserNotificationRow,
-  type UpdateUserNotificationRowsParams,
-  updateUserNotificationRows,
-} from './drizzle-repository';
+  type SelectAnnouncementRowParams,
+  selectAnnouncementRow,
+} from '../drizzle-shared-repository';
+import { formatDateTime } from '../lib/format-date';
+import { insertUserNotificationRow } from './drizzle-repository';
 
-export type MarkAnnouncementAsReadParams = UpdateUserNotificationRowsParams;
+export type MarkAnnouncementAsReadParams = SelectAnnouncementRowParams;
+
+const findAnnouncement = async (params: MarkAnnouncementAsReadParams) => {
+  const row = await selectAnnouncementRow(params);
+  if (!row) throw new AppError({ code: 'NOT_FOUND' });
+  return row;
+};
 
 export const markAnnouncementAsRead = async (
   params: MarkAnnouncementAsReadParams,
 ) => {
-  const updated = await updateUserNotificationRows(params);
+  await findAnnouncement(params);
+  await insertUserNotificationRow(params);
 
-  if (updated.length === 0) {
-    await insertUserNotificationRow(params);
-  }
+  // 記録がすでにあったときは、前の日時を返す
+  const { isViewed, viewedAt } = await findAnnouncement(params);
+  return { isViewed, viewedAt: formatDateTime(viewedAt) };
 };

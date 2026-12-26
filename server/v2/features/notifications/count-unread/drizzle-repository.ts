@@ -1,24 +1,24 @@
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, count, eq } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { announcements, userNotifications } from '~/server/db/schema';
+import {
+  isPublished,
+  isReadStatusOf,
+  isViewed,
+} from '../drizzle-shared-repository';
 
-export interface SelectUnreadAnnouncementRowsParams {
+export interface CountUnreadAnnouncementRowsParams {
   userId: string;
 }
 
-export const selectUnreadAnnouncementRows = ({
+export const countUnreadAnnouncementRows = async ({
   userId,
-}: SelectUnreadAnnouncementRowsParams) =>
-  getDb()
-    .select({ id: announcements.id })
+}: CountUnreadAnnouncementRowsParams) => {
+  const [row] = await getDb()
+    .select({ total: count() })
     .from(announcements)
-    .leftJoin(
-      userNotifications,
-      and(
-        eq(userNotifications.announcementId, announcements.id),
-        eq(userNotifications.userId, userId),
-      ),
-    )
-    .where(
-      or(eq(userNotifications.isViewed, false), isNull(userNotifications.id)),
-    );
+    .leftJoin(userNotifications, isReadStatusOf(userId))
+    .where(and(isPublished(), eq(isViewed, false)));
+
+  return row?.total ?? 0;
+};
