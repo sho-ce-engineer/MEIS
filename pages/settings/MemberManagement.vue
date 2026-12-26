@@ -363,6 +363,7 @@ const sendInvite = async () => {
       method: 'POST',
       body: {
         email: inviteEmail.value,
+        userRole: inviteUserRole.value,
       },
     });
     alertMessage.value = `招待メールを送信しました！`;
