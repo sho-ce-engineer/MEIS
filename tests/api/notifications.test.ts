@@ -278,6 +278,7 @@ describe('入力の誤り', () => {
     ['sortBy=message', 'sortBy', 'invalid_value'],
     ['sortOrder=up', 'sortOrder', 'invalid_value'],
     ['page=0', 'page', 'too_small'],
+    ['sortRow=title', 'sortRow', 'not_allowed'],
     ['itemsPerPage=1000000', 'itemsPerPage', 'too_big'],
   ])('一覧の条件が%sの場合、400', async (query, field, reason) => {
     expect(
