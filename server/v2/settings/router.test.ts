@@ -58,6 +58,7 @@ async function buildAppWithFacilityCode(
 ) {
   const { default: settingsRouter } = await import('./router');
 
+  const { errorHandler } = await import('~/server/v2/lib/error-handler');
   const app = new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
       c.set('facilityCode', facilityCode);
@@ -66,7 +67,8 @@ async function buildAppWithFacilityCode(
       c.set('userRole', 'admin');
       await next();
     })
-    .route('/settings', settingsRouter);
+    .route('/settings', settingsRouter)
+    .onError(errorHandler);
 
   return app;
 }

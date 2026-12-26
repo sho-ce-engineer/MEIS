@@ -8,6 +8,7 @@ import issuesRouter from '~/server/v2/issues/router';
 import { errorHandler } from '~/server/v2/lib/error-handler';
 import notificationsRouter from '~/server/v2/notifications/router';
 import settingsRouter from '~/server/v2/settings/router';
+import type { ApiError } from '~/types/api-error';
 
 /** v2のAPIの組み立て。実行環境（Nuxtなど）の入口から読み込む */
 export const app = new Hono()
@@ -19,4 +20,5 @@ export const app = new Hono()
   .route('/inspection', inspectionRouter)
   .route('/equipment', equipmentRouter)
   .route('/settings', settingsRouter)
+  .notFound((c) => c.json<ApiError>({ code: 'NOT_FOUND' }, 404))
   .onError(errorHandler);
