@@ -6,6 +6,9 @@ const { db, request } = await startApi();
 
 beforeEach(() => addTwoFacilities(db));
 
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 const target = { equipmentModel: 'TE-171', inspectionType: '日常点検' };
 const newItem = {
   ...target,
@@ -200,6 +203,31 @@ describe('変更と削除', () => {
     expect(await listItemNames()).toEqual(['項目3', '項目1', '項目2']);
   });
 
+  it('並び順は、区分ごとに1から振り直される', async () => {
+    await request('PUT', '/inspection/items/sorted', {
+      as: 'userA',
+      body: {
+        updatedItems: {
+          外装点検: [
+            { inspectionItemId: '項目3' },
+            { inspectionItemId: '項目1' },
+          ],
+          機能点検: [{ inspectionItemId: '項目2' }],
+        },
+      },
+    });
+
+    const sortNumbers = (await listItems()).map((item) => [
+      item.inspectionItemId,
+      item.inspectionSortNumber,
+    ]);
+    expect(Object.fromEntries(sortNumbers)).toEqual({
+      項目3: 1,
+      項目1: 2,
+      項目2: 1,
+    });
+  });
+
   it('複製すると写し先に同じ項目ができ、写し元は変わらない', async () => {
     const { status } = await request('POST', '/inspection/items/copy', {
       as: 'userA',
@@ -255,6 +283,7 @@ describe('変更と削除', () => {
       inspectionItemId: copied?.inspectionItemId,
     });
     expect(copied?.inspectionItemId).not.toBe(source?.inspectionItemId);
+    expect(copied?.inspectionItemId).toMatch(UUID_V4);
   });
 
   it('他の施設の項目は、読むことも変えることもできない', async () => {
