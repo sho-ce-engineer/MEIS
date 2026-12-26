@@ -142,6 +142,19 @@ describe('点検結果の保存と履歴', () => {
     ).toEqual(['2026-04-03', '2026-04-01']);
   });
 
+  it('別の施設に同じ院内管理IDの機器があっても、自分の施設の機器だけが結び付く', async () => {
+    await addEquipment(db, {
+      equipmentId: 'ME-001',
+      facilityCode: 'B',
+      equipmentName: '別の施設の機器',
+    });
+    await save([buildResult('外観', 'OK')]);
+
+    const { items, total } = await listHistory();
+    expect(total).toBe(1);
+    expect(items).toMatchObject([{ equipmentName: '輸液ポンプ' }]);
+  });
+
   it.each([
     ['別の番号', 'SN-NEW'],
     ['空', null],
