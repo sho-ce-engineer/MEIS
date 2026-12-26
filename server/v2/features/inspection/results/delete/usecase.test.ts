@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  type DeletionTarget,
+  deleteInspectionResultRows,
+} from './drizzle-repository';
+import { deleteInspectionResults } from './usecase';
 
-const transactionMock = vi.fn();
-
-vi.mock('~/server/db', () => ({
-  db: {
-    transaction: (...args: unknown[]) => transactionMock(...args),
-  },
-}));
+vi.mock('./drizzle-repository');
 
 const baseParams = {
   facilityCode: 'FAC001',
@@ -15,17 +14,10 @@ const baseParams = {
   resultIds: ['RESULT-001', 'RESULT-002'],
 };
 
-const deleteMock = vi.fn();
-
-const mockTargets = (targets: { userId: string; isSavedToday: boolean }[]) => {
-  const tx = {
-    select: () => ({ from: () => ({ where: async () => targets }) }),
-    delete: deleteMock,
-  };
-  transactionMock.mockImplementation((callback: (tx: unknown) => unknown) =>
-    callback(tx),
-  );
-};
+const mockTargets = (targets: DeletionTarget[]) =>
+  vi
+    .mocked(deleteInspectionResultRows)
+    .mockImplementation(async ({ judge }) => judge(targets));
 
 const own = { userId: 'USER-001', isSavedToday: true };
 const others = { userId: 'USER-002', isSavedToday: true };
@@ -33,9 +25,7 @@ const expired = { userId: 'USER-001', isSavedToday: false };
 
 describe('deleteInspectionResults', () => {
   beforeEach(() => {
-    transactionMock.mockReset();
-    deleteMock.mockReset();
-    deleteMock.mockReturnValue({ where: async () => undefined });
+    vi.resetAllMocks();
   });
 
   it.each([
@@ -47,18 +37,20 @@ describe('deleteInspectionResults', () => {
   ])('%sとき、%sになる', async (_, targets, isAdmin, outcome) => {
     mockTargets(targets);
 
-    const { deleteInspectionResults } = await import('./service');
-
     expect(await deleteInspectionResults({ ...baseParams, isAdmin })).toBe(
       outcome,
     );
-    expect(deleteMock).toHaveBeenCalledTimes(outcome === 'deleted' ? 1 : 0);
+    expect(deleteInspectionResultRows).toHaveBeenCalledWith({
+      facilityCode: 'FAC001',
+      resultIds: ['RESULT-001', 'RESULT-002'],
+      judge: expect.any(Function),
+    });
   });
 
   it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
-    transactionMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const { deleteInspectionResults } = await import('./service');
+    vi.mocked(deleteInspectionResultRows).mockRejectedValue(
+      new Error('DB接続エラー'),
+    );
 
     await expect(deleteInspectionResults(baseParams)).rejects.toThrow(
       'DB接続エラー',

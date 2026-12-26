@@ -1,17 +1,17 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionResults } from '~/server/db/schema';
 
-export interface CountInspectionResultsParams {
+export interface CountInspectionResultRowsParams {
   facilityCode: string;
   jpyDate: string;
 }
 
-export async function countInspectionResults({
+export const countInspectionResultRows = async ({
   facilityCode,
   jpyDate,
-}: CountInspectionResultsParams) {
-  const [countRow] = await db
+}: CountInspectionResultRowsParams) => {
+  const [countRow] = await getDb()
     .select({
       count: sql<string>`COUNT(DISTINCT ${inspectionResults.inspectionDate})`,
     })
@@ -24,4 +24,4 @@ export async function countInspectionResults({
     );
 
   return Number(countRow?.count ?? 0);
-}
+};

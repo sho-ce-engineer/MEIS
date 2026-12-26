@@ -1,25 +1,25 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Variables } from '~/server/v2/auth/middleware';
-import { countInspectionResultsRequestSchema } from '~/server/v2/inspection/results/count-inspection-results/domain';
-import { countInspectionResults } from '~/server/v2/inspection/results/count-inspection-results/service';
-import { deleteInspectionResultsRequestSchema } from '~/server/v2/inspection/results/delete-inspection-results/domain';
+import { zValidator } from '~/server/v2/lib/z-validator';
+import { addInspectionResultsRequestSchema } from './add/request-schema';
+import { addInspectionResults } from './add/usecase';
+import { countInspectionResultsRequestSchema } from './count/request-schema';
+import { countInspectionResults } from './count/usecase';
+import { deleteInspectionResultsRequestSchema } from './delete/request-schema';
 import {
   type DeleteInspectionResultsOutcome,
   deleteInspectionResults,
-} from '~/server/v2/inspection/results/delete-inspection-results/service';
-import { listInspectionHistoryRequestSchema } from '~/server/v2/inspection/results/list-inspection-history/domain';
-import { listInspectionHistory } from '~/server/v2/inspection/results/list-inspection-history/service';
-import { saveInspectionResultsRequestSchema } from '~/server/v2/inspection/results/save-inspection-results/domain';
-import { saveInspectionResults } from '~/server/v2/inspection/results/save-inspection-results/service';
-import { zValidator } from '~/server/v2/lib/z-validator';
+} from './delete/usecase';
+import { listInspectionResultsRequestSchema } from './list/request-schema';
+import { listInspectionResults } from './list/usecase';
 
 const app = new Hono<{ Variables: Variables }>();
 
 app
   .post(
     '/history',
-    zValidator('json', listInspectionHistoryRequestSchema),
+    zValidator('json', listInspectionResultsRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
       const {
@@ -32,7 +32,7 @@ app
       } = c.req.valid('json');
 
       try {
-        const result = await listInspectionHistory({
+        const result = await listInspectionResults({
           facilityCode,
           page,
           itemsPerPage,
@@ -44,7 +44,7 @@ app
         return c.json(result);
       } catch (error) {
         console.error(
-          '[inspection/results/list-inspection-history]Error occurred while fetching Inspection History.',
+          '[inspection/results/list]Error occurred while fetching Inspection History.',
           error,
         );
         throw new HTTPException(500, {
@@ -65,7 +65,7 @@ app
         return c.json({ count });
       } catch (error) {
         console.error(
-          '[inspection/results/count-inspection-results]Error occurred while fetching Inspection Result.',
+          '[inspection/results/count]Error occurred while fetching Inspection Result.',
           error,
         );
         throw new HTTPException(500, {
@@ -76,24 +76,21 @@ app
   )
   .post(
     '/',
-    zValidator('json', saveInspectionResultsRequestSchema),
+    zValidator('json', addInspectionResultsRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
       const userId = c.get('userId');
       const { results } = c.req.valid('json');
 
       try {
-        await saveInspectionResults({
+        await addInspectionResults({
           facilityCode,
           userId,
           results,
         });
         return c.body(null, 204);
       } catch (error) {
-        console.error(
-          '[inspection/results/save-inspection-results]Transaction failed:',
-          error,
-        );
+        console.error('[inspection/results/add]Transaction failed:', error);
         throw new HTTPException(500, {
           message: '点検結果の保存中にエラーが発生しました。',
         });
@@ -120,7 +117,7 @@ app
         });
       } catch (error) {
         console.error(
-          '[inspection/results/delete-inspection-results]Error occurred while deleting Inspection Result Data.',
+          '[inspection/results/delete]Error occurred while deleting Inspection Result Data.',
           error,
         );
         throw new HTTPException(500, {
