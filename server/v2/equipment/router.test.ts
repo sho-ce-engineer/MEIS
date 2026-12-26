@@ -61,12 +61,14 @@ vi.mock('./download-sample-xlsx-ledger/service', () => ({
 async function buildAppWithFacilityCode(facilityCode: string) {
   const { default: equipmentRouter } = await import('./router');
 
+  const { errorHandler } = await import('~/server/v2/lib/error-handler');
   const app = new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
       c.set('facilityCode', facilityCode);
       await next();
     })
-    .route('/equipment', equipmentRouter);
+    .route('/equipment', equipmentRouter)
+    .onError(errorHandler);
 
   return app;
 }
