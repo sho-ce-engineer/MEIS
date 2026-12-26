@@ -131,6 +131,49 @@ describe('変更と削除', () => {
     expect(await listItemNames()).toEqual(['変更後', '項目2', '項目3']);
   });
 
+  it('更新で空にした数値と、送らなかった数値は、nullになる', async () => {
+    const { body: added } = await request('POST', '/inspection/items', {
+      as: 'userA',
+      body: newItem,
+    });
+    const { upperLimit: _, ...rest } = newItem;
+    await request('PUT', '/inspection/items', {
+      as: 'userA',
+      body: {
+        ...rest,
+        inspectionItemId: added.inspectionItemId,
+        inspectionSortNumber: 1,
+        min: '10',
+        lowerLimit: null,
+      },
+    });
+
+    const item = (await listItems()).find(
+      ({ inspectionItemId }) => inspectionItemId === added.inspectionItemId,
+    );
+    expect(Number(item?.min)).toBe(10);
+    expect(Number(item?.max)).toBe(200);
+    expect(item).toMatchObject({ lowerLimit: null, upperLimit: null });
+  });
+
+  it('IDを指定すると、その項目の詳細だけを返す', async () => {
+    const { status, body } = await request(
+      'POST',
+      '/inspection/items/details',
+      {
+        as: 'userA',
+        body: { inspectionItemIds: ['項目1', '項目3'] },
+      },
+    );
+
+    expect(status).toBe(200);
+    expect(
+      body
+        .map((row: { inspectionItemId: string }) => row.inspectionItemId)
+        .toSorted(),
+    ).toEqual(['項目1', '項目3'].toSorted());
+  });
+
   it('削除した項目だけが一覧から消える', async () => {
     const { status } = await request('DELETE', '/inspection/items', {
       as: 'userA',
@@ -182,6 +225,36 @@ describe('変更と削除', () => {
       }),
     ).toEqual(['項目1', '項目2', '項目3']);
     expect(await listItemNames()).toEqual(['項目1', '項目2', '項目3']);
+  });
+
+  it('複製した項目は、数値と単位も写し元と同じになる', async () => {
+    await request('POST', '/inspection/items', { as: 'userA', body: newItem });
+    await request('POST', '/inspection/items/copy', {
+      as: 'userA',
+      body: {
+        baseInspectionData: {
+          baseEquipmentType: '輸液ポンプ',
+          baseEquipmentModel: 'TE-171',
+          baseInspectionType: '日常点検',
+        },
+        targetInspectionData: {
+          targetEquipmentType: '輸液ポンプ',
+          targetEquipmentModel: 'TE-351',
+          targetInspectionType: '日常点検',
+        },
+      },
+    });
+
+    const source = (await listItems()).at(-1);
+    const copied = (
+      await listItems({ ...target, equipmentModel: 'TE-351' })
+    ).at(-1);
+    expect(copied?.inspectionItem).toBe('流量');
+    expect(copied).toEqual({
+      ...source,
+      inspectionItemId: copied?.inspectionItemId,
+    });
+    expect(copied?.inspectionItemId).not.toBe(source?.inspectionItemId);
   });
 
   it('他の施設の項目は、読むことも変えることもできない', async () => {
