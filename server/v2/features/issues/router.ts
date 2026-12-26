@@ -1,13 +1,13 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Variables } from '~/server/v2/auth/middleware';
-import { addIssueRequestSchema } from '~/server/v2/issues/add-issue/domain';
-import { addIssue } from '~/server/v2/issues/add-issue/service';
-import { getTodayIssuesCount } from '~/server/v2/issues/count-today-issues/service';
-import { deleteIssueRequestSchema } from '~/server/v2/issues/delete-issue/domain';
-import { deleteIssue } from '~/server/v2/issues/delete-issue/service';
-import { listIssuesRequestSchema } from '~/server/v2/issues/list-issues/domain';
-import { listIssues } from '~/server/v2/issues/list-issues/service';
+import { addIssueRequestSchema } from '~/server/v2/features/issues/add/request-schema';
+import { addIssue } from '~/server/v2/features/issues/add/usecase';
+import { countTodayIssues } from '~/server/v2/features/issues/count-today/usecase';
+import { deleteIssueRequestSchema } from '~/server/v2/features/issues/delete/request-schema';
+import { deleteIssue } from '~/server/v2/features/issues/delete/usecase';
+import { listIssuesRequestSchema } from '~/server/v2/features/issues/list/request-schema';
+import { listIssues } from '~/server/v2/features/issues/list/usecase';
 import { zValidator } from '~/server/v2/lib/z-validator';
 
 const app = new Hono<{ Variables: Variables }>();
@@ -39,7 +39,7 @@ app
     const facilityCode = c.get('facilityCode');
 
     try {
-      const count = await getTodayIssuesCount(facilityCode);
+      const count = await countTodayIssues(facilityCode);
       return c.json({ count });
     } catch (error) {
       console.error('[issues/count]Error fetching count:', error);

@@ -4,22 +4,22 @@ import type { Variables } from '~/server/v2/auth/middleware';
 
 const addIssueMock = vi.fn();
 const deleteIssueMock = vi.fn();
-const getTodayIssuesCountMock = vi.fn();
+const countTodayIssuesMock = vi.fn();
 const listIssuesMock = vi.fn();
 
-vi.mock('./add-issue/service', () => ({
+vi.mock('./add/usecase', () => ({
   addIssue: (...args: unknown[]) => addIssueMock(...args),
 }));
 
-vi.mock('./delete-issue/service', () => ({
+vi.mock('./delete/usecase', () => ({
   deleteIssue: (...args: unknown[]) => deleteIssueMock(...args),
 }));
 
-vi.mock('./count-today-issues/service', () => ({
-  getTodayIssuesCount: (...args: unknown[]) => getTodayIssuesCountMock(...args),
+vi.mock('./count-today/usecase', () => ({
+  countTodayIssues: (...args: unknown[]) => countTodayIssuesMock(...args),
 }));
 
-vi.mock('./list-issues/service', () => ({
+vi.mock('./list/usecase', () => ({
   listIssues: (...args: unknown[]) => listIssuesMock(...args),
 }));
 
@@ -237,7 +237,7 @@ describe('issues router: POST /', () => {
 describe('issues router: GET /count', () => {
   beforeEach(() => {
     vi.resetModules();
-    getTodayIssuesCountMock.mockReset();
+    countTodayIssuesMock.mockReset();
   });
 
   afterEach(() => {
@@ -245,18 +245,18 @@ describe('issues router: GET /count', () => {
   });
 
   it('認証済み・DB正常応答の場合、200でcountを返す', async () => {
-    getTodayIssuesCountMock.mockResolvedValue(3);
+    countTodayIssuesMock.mockResolvedValue(3);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/issues/count');
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ count: 3 });
-    expect(getTodayIssuesCountMock).toHaveBeenCalledWith('FAC001');
+    expect(countTodayIssuesMock).toHaveBeenCalledWith('FAC001');
   });
 
   it('認証済み・DBエラーの場合、500になる', async () => {
-    getTodayIssuesCountMock.mockRejectedValue(new Error('DB接続エラー'));
+    countTodayIssuesMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/issues/count');
@@ -277,7 +277,7 @@ describe('issues router: GET /count', () => {
     const res = await app.request('/issues/count');
 
     expect(res.status).toBe(401);
-    expect(getTodayIssuesCountMock).not.toHaveBeenCalled();
+    expect(countTodayIssuesMock).not.toHaveBeenCalled();
   });
 });
 

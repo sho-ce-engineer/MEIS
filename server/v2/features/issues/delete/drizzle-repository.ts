@@ -1,19 +1,19 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { issues } from '~/server/db/schema';
 
-export interface DeleteIssueParams {
+export interface DeleteIssueRowParams {
   facilityCode: string;
   issueId: string;
 }
 
-export async function deleteIssue({
+export const deleteIssueRow = async ({
   facilityCode,
   issueId,
-}: DeleteIssueParams) {
-  await db
+}: DeleteIssueRowParams) => {
+  await getDb()
     .delete(issues)
     .where(
       and(eq(issues.facilityCode, facilityCode), eq(issues.issueId, issueId)),
     );
-}
+};
