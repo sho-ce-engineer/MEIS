@@ -4,31 +4,22 @@ import type { Variables } from '~/server/v2/auth/middleware';
 
 const deleteInspectionResultsMock = vi.fn();
 const countInspectionResultsMock = vi.fn();
-const saveInspectionResultsMock = vi.fn();
+const addInspectionResultsMock = vi.fn();
 
-vi.mock(
-  '~/server/v2/inspection/results/delete-inspection-results/service',
-  () => ({
-    deleteInspectionResults: (...args: unknown[]) =>
-      deleteInspectionResultsMock(...args),
-  }),
-);
+vi.mock('~/server/v2/features/inspection/results/delete/usecase', () => ({
+  deleteInspectionResults: (...args: unknown[]) =>
+    deleteInspectionResultsMock(...args),
+}));
 
-vi.mock(
-  '~/server/v2/inspection/results/count-inspection-results/service',
-  () => ({
-    countInspectionResults: (...args: unknown[]) =>
-      countInspectionResultsMock(...args),
-  }),
-);
+vi.mock('~/server/v2/features/inspection/results/count/usecase', () => ({
+  countInspectionResults: (...args: unknown[]) =>
+    countInspectionResultsMock(...args),
+}));
 
-vi.mock(
-  '~/server/v2/inspection/results/save-inspection-results/service',
-  () => ({
-    saveInspectionResults: (...args: unknown[]) =>
-      saveInspectionResultsMock(...args),
-  }),
-);
+vi.mock('~/server/v2/features/inspection/results/add/usecase', () => ({
+  addInspectionResults: (...args: unknown[]) =>
+    addInspectionResultsMock(...args),
+}));
 
 async function buildAppWithFacilityCode(
   facilityCode: string,
@@ -251,7 +242,7 @@ describe('inspection/results router: POST /', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    saveInspectionResultsMock.mockReset();
+    addInspectionResultsMock.mockReset();
   });
 
   afterEach(() => {
@@ -259,7 +250,7 @@ describe('inspection/results router: POST /', () => {
   });
 
   it('認証済み・バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    saveInspectionResultsMock.mockResolvedValue(undefined);
+    addInspectionResultsMock.mockResolvedValue(undefined);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/results', {
@@ -269,7 +260,7 @@ describe('inspection/results router: POST /', () => {
     });
 
     expect(res.status).toBe(204);
-    expect(saveInspectionResultsMock).toHaveBeenCalledWith({
+    expect(addInspectionResultsMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
       userId: 'USER-001',
       results: [
@@ -287,7 +278,7 @@ describe('inspection/results router: POST /', () => {
   });
 
   it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    saveInspectionResultsMock.mockRejectedValue(new Error('DB接続エラー'));
+    addInspectionResultsMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/results', {
@@ -316,7 +307,7 @@ describe('inspection/results router: POST /', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(saveInspectionResultsMock).not.toHaveBeenCalled();
+    expect(addInspectionResultsMock).not.toHaveBeenCalled();
   });
 
   it('resultsが空配列の場合、400になる（zValidatorの配線確認）', async () => {
@@ -328,6 +319,6 @@ describe('inspection/results router: POST /', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(saveInspectionResultsMock).not.toHaveBeenCalled();
+    expect(addInspectionResultsMock).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const listInspectionHistoryRequestSchema = z.object({
+export const listInspectionResultsRequestSchema = z.object({
   page: z.number().int().min(1).default(1),
   itemsPerPage: z.number().int().min(1).default(10),
   sortRow: z
