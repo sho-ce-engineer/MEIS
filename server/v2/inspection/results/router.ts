@@ -4,7 +4,10 @@ import type { Variables } from '~/server/v2/auth';
 import { countInspectionResultsRequestSchema } from '~/server/v2/inspection/results/count-inspection-results/domain';
 import { countInspectionResults } from '~/server/v2/inspection/results/count-inspection-results/service';
 import { deleteInspectionResultsRequestSchema } from '~/server/v2/inspection/results/delete-inspection-results/domain';
-import { deleteInspectionResults } from '~/server/v2/inspection/results/delete-inspection-results/service';
+import {
+  type DeleteInspectionResultsOutcome,
+  deleteInspectionResults,
+} from '~/server/v2/inspection/results/delete-inspection-results/service';
 import { listInspectionHistoryRequestSchema } from '~/server/v2/inspection/results/list-inspection-history/domain';
 import { listInspectionHistory } from '~/server/v2/inspection/results/list-inspection-history/service';
 import { saveInspectionResultsRequestSchema } from '~/server/v2/inspection/results/save-inspection-results/domain';
@@ -76,11 +79,13 @@ app
     zValidator('json', saveInspectionResultsRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
+      const userId = c.get('userId');
       const { results } = c.req.valid('json');
 
       try {
         await saveInspectionResults({
           facilityCode,
+          userId,
           results,
         });
         return c.body(null, 204);
@@ -100,11 +105,19 @@ app
     zValidator('json', deleteInspectionResultsRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
+      const userId = c.get('userId');
+      const isAdmin = c.get('userRole') === 'admin';
       const { resultIds } = c.req.valid('json');
 
+      let outcome: DeleteInspectionResultsOutcome;
+
       try {
-        await deleteInspectionResults({ facilityCode, resultIds });
-        return c.body(null, 204);
+        outcome = await deleteInspectionResults({
+          facilityCode,
+          userId,
+          isAdmin,
+          resultIds,
+        });
       } catch (error) {
         console.error(
           '[inspection/results/delete-inspection-results]Error occurred while deleting Inspection Result Data.',
@@ -114,6 +127,19 @@ app
           message: '点検結果の削除処理中にエラーが発生しました。',
         });
       }
+
+      if (outcome === 'forbidden') {
+        throw new HTTPException(403, {
+          message: '点検結果を削除できるのは、点検した本人か管理者だけです。',
+        });
+      }
+      if (outcome === 'expired') {
+        throw new HTTPException(400, {
+          message: '点検結果を削除できるのは、保存した当日だけです。',
+        });
+      }
+
+      return c.body(null, 204);
     },
   );
 

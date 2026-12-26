@@ -3,7 +3,6 @@ import { inspectionResults } from '~/server/db/schema';
 
 export interface SaveInspectionResultItem {
   resultId: string;
-  userId: string;
   inspectionItemId: string;
   equipmentId: string;
   equipmentSerialNumber: string;
@@ -14,11 +13,13 @@ export interface SaveInspectionResultItem {
 
 export interface SaveInspectionResultsParams {
   facilityCode: string;
+  userId: string;
   results: SaveInspectionResultItem[];
 }
 
 export async function saveInspectionResults({
   facilityCode,
+  userId,
   results,
 }: SaveInspectionResultsParams) {
   await db.transaction(async (tx) => {
@@ -26,7 +27,7 @@ export async function saveInspectionResults({
       await tx.insert(inspectionResults).values({
         resultId: item.resultId,
         facilityCode,
-        userId: item.userId,
+        userId,
         inspectionItemId: item.inspectionItemId,
         equipmentId: item.equipmentId,
         equipmentSerialNumber: item.equipmentSerialNumber,
