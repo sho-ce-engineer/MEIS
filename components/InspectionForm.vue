@@ -270,10 +270,8 @@ const equipmentIdItems = ref<string[]>([]);
 const fetchEquipmentIdItems = async () => {
   loading.value = true;
   try {
-    const response = await $fetch<string[]>('/api/v2/equipment/id', {
-      method: 'GET',
-    });
-    equipmentIdItems.value = response;
+    const response = await $fetch<{ items: string[] }>('/api/v2/equipment/ids');
+    equipmentIdItems.value = response.items;
   } catch (error) {
     Alert(
       'alert',
@@ -288,17 +286,14 @@ const fetchEquipmentIdItems = async () => {
 
 // APIから機器情報を取得する関数
 const fetchEquipmentDetails = async () => {
+  // 院内IDを消したとき
+  if (!inputEquipmentId.value) return;
+
   const isSameEquipment = trackEquipment();
   loading.value = true;
   try {
     const response = await $fetch<EquipmentDetails>(
-      '/api/v2/equipment/details',
-      {
-        method: 'POST',
-        body: {
-          equipmentId: inputEquipmentId.value,
-        },
-      },
+      `/api/v2/equipment/id/${encodeURIComponent(inputEquipmentId.value)}`,
     );
     if (!isSameEquipment()) return;
     equipment.value = response || null;
