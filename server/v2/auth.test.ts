@@ -9,7 +9,7 @@ vi.mock('~/server/v2/auth/get-session/service', () => ({
   getSessionUser: vi.fn(),
 }));
 
-vi.mock('~/server/db', () => ({ db: {} }));
+vi.mock('~/server/db', () => ({ getDb: () => ({}) }));
 
 const sessionUser = {
   userId: 'user-1',

@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { users } from '~/server/db/schema';
 
 export interface GetUserCredentialParams {
@@ -7,7 +7,7 @@ export interface GetUserCredentialParams {
 }
 
 export const getUserCredential = async ({ email }: GetUserCredentialParams) => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({ userId: users.userId, password: users.password })
     .from(users)
     .where(and(eq(users.userEmail, email), isNull(users.deletedAt)));

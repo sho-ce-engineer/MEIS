@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { facilities, users } from '~/server/db/schema';
 
 export interface GetSessionUserParams {
@@ -7,7 +7,7 @@ export interface GetSessionUserParams {
 }
 
 export const getSessionUser = async ({ userId }: GetSessionUserParams) => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({
       userId: users.userId,
       userEmail: users.userEmail,
