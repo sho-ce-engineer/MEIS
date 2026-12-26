@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const saveInspectionResultsRequestSchema = z.object({
+export const addInspectionResultsRequestSchema = z.object({
   results: z
     .array(
       z.object({

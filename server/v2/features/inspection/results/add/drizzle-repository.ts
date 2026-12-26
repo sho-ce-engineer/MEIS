@@ -1,7 +1,7 @@
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionResults } from '~/server/db/schema';
 
-export interface SaveInspectionResultItem {
+export interface InsertInspectionResultItem {
   resultId: string;
   inspectionItemId: string;
   equipmentId: string;
@@ -11,18 +11,18 @@ export interface SaveInspectionResultItem {
   inspectionDate: string;
 }
 
-export interface SaveInspectionResultsParams {
+export interface InsertInspectionResultRowsParams {
   facilityCode: string;
   userId: string;
-  results: SaveInspectionResultItem[];
+  results: InsertInspectionResultItem[];
 }
 
-export async function saveInspectionResults({
+export const insertInspectionResultRows = async ({
   facilityCode,
   userId,
   results,
-}: SaveInspectionResultsParams) {
-  await db.transaction(async (tx) => {
+}: InsertInspectionResultRowsParams) => {
+  await getDb().transaction(async (tx) => {
     for (const item of results) {
       await tx.insert(inspectionResults).values({
         resultId: item.resultId,
@@ -37,4 +37,4 @@ export async function saveInspectionResults({
       });
     }
   });
-}
+};

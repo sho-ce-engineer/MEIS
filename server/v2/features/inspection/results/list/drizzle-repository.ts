@@ -1,6 +1,5 @@
-import { formatInTimeZone } from 'date-fns-tz';
 import { and, asc, desc, eq, ilike, type SQL, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import {
   equipmentLedger,
   inspectionItems,
@@ -28,7 +27,7 @@ export interface FilterCriteria {
   equipmentSerialNumber?: string;
 }
 
-export interface ListInspectionHistoryParams {
+export interface SelectInspectionResultRowsParams {
   facilityCode: string;
   page: number;
   itemsPerPage: number;
@@ -38,7 +37,7 @@ export interface ListInspectionHistoryParams {
   filterCriteria: FilterCriteria;
 }
 
-function buildFilterConditions(filterCriteria: FilterCriteria): SQL[] {
+const buildFilterConditions = (filterCriteria: FilterCriteria): SQL[] => {
   const conditions: SQL[] = [];
 
   if (filterCriteria.equipmentId) {
@@ -74,20 +73,19 @@ function buildFilterConditions(filterCriteria: FilterCriteria): SQL[] {
   }
 
   return conditions;
-}
+};
 
-export async function listInspectionHistory({
+type CountInspectionResultRowsParams = Pick<
+  SelectInspectionResultRowsParams,
+  'facilityCode' | 'inspectionType' | 'filterCriteria'
+>;
+
+const buildWhereCondition = ({
   facilityCode,
-  page,
-  itemsPerPage,
-  sortRow,
-  sortOrder,
   inspectionType,
   filterCriteria,
-}: ListInspectionHistoryParams) {
-  const orderFn = sortOrder === 'asc' ? asc : desc;
-
-  const whereCondition = and(
+}: CountInspectionResultRowsParams) =>
+  and(
     eq(inspectionResults.facilityCode, facilityCode),
     ...buildFilterConditions(filterCriteria),
     ...(inspectionType
@@ -95,7 +93,18 @@ export async function listInspectionHistory({
       : []),
   );
 
-  const rows = await db
+export const selectInspectionResultRows = async ({
+  facilityCode,
+  page,
+  itemsPerPage,
+  sortRow,
+  sortOrder,
+  inspectionType,
+  filterCriteria,
+}: SelectInspectionResultRowsParams) => {
+  const orderFn = sortOrder === 'asc' ? asc : desc;
+
+  return getDb()
     .select({
       equipmentId: inspectionResults.equipmentId,
       equipmentSerialNumber: inspectionResults.equipmentSerialNumber,
@@ -145,7 +154,9 @@ export async function listInspectionHistory({
         eq(inspectionResults.facilityCode, users.facilityCode),
       ),
     )
-    .where(whereCondition)
+    .where(
+      buildWhereCondition({ facilityCode, inspectionType, filterCriteria }),
+    )
     .groupBy(
       inspectionResults.equipmentId,
       inspectionResults.equipmentSerialNumber,
@@ -160,15 +171,12 @@ export async function listInspectionHistory({
     .orderBy(orderFn(sortColumnMap[sortRow]))
     .limit(itemsPerPage)
     .offset((page - 1) * itemsPerPage);
+};
 
-  const formattedRows = rows.map((row) => ({
-    ...row,
-    inspectionDate: row.inspectionDate
-      ? formatInTimeZone(row.inspectionDate, 'Asia/Tokyo', 'yyyy-MM-dd')
-      : row.inspectionDate,
-  }));
-
-  const [countRow] = await db
+export const countInspectionResultRows = async (
+  params: CountInspectionResultRowsParams,
+) => {
+  const [countRow] = await getDb()
     .select({
       total: sql<string>`COUNT(DISTINCT (${inspectionResults.equipmentId}, ${inspectionResults.equipmentSerialNumber}, ${inspectionResults.inspectionDate}, ${inspectionResults.userId}))`,
     })
@@ -190,7 +198,7 @@ export async function listInspectionHistory({
         eq(inspectionResults.facilityCode, equipmentLedger.facilityCode),
       ),
     )
-    .where(whereCondition);
+    .where(buildWhereCondition(params));
 
-  return { items: formattedRows, total: Number(countRow?.total ?? 0) };
-}
+  return Number(countRow?.total ?? 0);
+};
