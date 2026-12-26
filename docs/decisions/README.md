@@ -88,3 +88,7 @@
 | No. | タイトル | status | date |
 | --- | --- | --- | --- |
 | [0000](0000-use-madr.md) | 設計判断の記録にMADR（minimal版）を使う | accepted | 2026-11-02 |
+| [0001](0001-split-v2-into-router-usecase-repository.md) | server/v2をrouter・usecase・repositoryに分け、インターフェースは挟まない | accepted | 2026-12-26 |
+| [0002](0002-verify-session-user-on-every-request.md) | CookieにはユーザーのIDだけを入れ、1つのmiddlewareで毎回DBを確かめる | accepted | 2026-12-26 |
+| [0003](0003-return-error-code-instead-of-message.md) | APIのエラーは文面ではなくcodeとdetailsで返す | accepted | 2026-12-26 |
+| [0004](0004-generate-ids-with-uuid-v4.md) | システムが作るIDをUUID（バージョン4）にそろえる | accepted | 2026-12-26 |

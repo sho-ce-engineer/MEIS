@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 import { addInspectionItemRequestSchema } from '~/server/v2/inspection/items/add-inspection-item/domain';
 import { addInspectionItem } from '~/server/v2/inspection/items/add-inspection-item/service';
 import { copyInspectionItemsRequestSchema } from '~/server/v2/inspection/items/copy-inspection-items/domain';
@@ -17,7 +17,7 @@ import { saveSortedInspectionItemsRequestSchema } from '~/server/v2/inspection/i
 import { saveSortedInspectionItems } from '~/server/v2/inspection/items/save-sorted-inspection-items/service';
 import { updateInspectionItemRequestSchema } from '~/server/v2/inspection/items/update-inspection-item/domain';
 import { updateInspectionItem } from '~/server/v2/inspection/items/update-inspection-item/service';
-import { zValidator } from '~/server/v2/lib/zValidator';
+import { zValidator } from '~/server/v2/lib/z-validator';
 
 const app = new Hono<{ Variables: Variables }>();
 

@@ -5,7 +5,8 @@ import {
   makeSignupMailText,
   makeSignupNotificationMailText,
 } from '~/server/utils/makeSignupMailText';
-import { zValidator } from '~/server/v2/lib/zValidator';
+import { verifyRecaptcha } from '~/server/v2/lib/verify-recaptcha';
+import { zValidator } from '~/server/v2/lib/z-validator';
 import { addUserRequestSchema } from './add-user/domain';
 import {
   addInvitedUser,
@@ -13,7 +14,6 @@ import {
   getInvitation,
   getUserByEmail,
 } from './add-user/service';
-import { verifyRecaptcha } from './lib/verifyRecaptcha';
 
 const ownerEmail = process.env.EMAIL_SERVICE_OWNER;
 if (!ownerEmail) {

@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { format } from 'date-fns';
 import { Resend } from 'resend';
 import { toRomaji } from 'wanakana';

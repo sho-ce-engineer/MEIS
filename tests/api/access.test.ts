@@ -68,8 +68,26 @@ describe('ログインの確認', () => {
 });
 
 describe('管理者の確認', () => {
+  it('requireAdminを付けたAPIは、すべて下の403のテストの対象に入っている', async () => {
+    const { app } = await import('~/server/v2/app');
+    const { requireAdmin } = await import('~/server/v2/auth/require-admin');
+
+    const guardedRoutes = app.routes
+      .filter(({ handler }) => handler === requireAdmin)
+      .map(({ method, path }) => [method, path.replace('/api/v2', '')]);
+
+    expect(guardedRoutes.toSorted()).toEqual(adminRoutes.toSorted());
+  });
+
   it.each(adminRoutes)('一般ユーザーの %s %s は403', async (method, path) => {
     const { status } = await request(method, path, { as: 'userA' });
     expect(status).toBe(403);
   });
+});
+
+it('無いURLは404でNOT_FOUND', async () => {
+  const { status, body } = await request('GET', '/unknown', { as: 'userA' });
+
+  expect(status).toBe(404);
+  expect(body).toEqual({ code: 'NOT_FOUND' });
 });

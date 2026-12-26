@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseError, DrizzleQueryError } from '~/server/db';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 
 process.env.RESEND_API_KEY ??= 'test-resend-api-key';
 process.env.EMAIL_SERVICE_USER ??= 'test@example.com';
@@ -58,14 +58,17 @@ async function buildAppWithFacilityCode(
 ) {
   const { default: settingsRouter } = await import('./router');
 
+  const { errorHandler } = await import('~/server/v2/lib/error-handler');
   const app = new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
       c.set('facilityCode', facilityCode);
       c.set('facilityName', facilityName);
       c.set('userId', userId);
+      c.set('userRole', 'admin');
       await next();
     })
-    .route('/settings', settingsRouter);
+    .route('/settings', settingsRouter)
+    .onError(errorHandler);
 
   return app;
 }

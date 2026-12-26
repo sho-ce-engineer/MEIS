@@ -11,7 +11,7 @@ const addUserWithFacilityMock = vi.fn();
 const addInvitedUserMock = vi.fn();
 const sendMailMock = vi.fn();
 
-vi.mock('~/server/v2/auth/lib/verifyRecaptcha', () => ({
+vi.mock('~/server/v2/lib/verify-recaptcha', () => ({
   verifyRecaptcha: (...args: unknown[]) => verifyRecaptchaMock(...args),
 }));
 
@@ -28,7 +28,8 @@ vi.mock('~/server/mail/send-mail', () => ({
 
 async function buildApp() {
   const { default: authRouter } = await import('./router');
-  return new Hono().route('/accounts', authRouter);
+  const { errorHandler } = await import('~/server/v2/lib/error-handler');
+  return new Hono().route('/accounts', authRouter).onError(errorHandler);
 }
 
 const postJson = (app: Hono, path: string, body: unknown) =>
