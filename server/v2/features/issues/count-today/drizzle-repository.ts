@@ -1,9 +1,9 @@
 import { and, count, eq, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { issues } from '~/server/db/schema';
 
-export async function getTodayIssuesCount(facilityCode: string) {
-  const [countRow] = await db
+export const countTodayIssueRows = async (facilityCode: string) => {
+  const [countRow] = await getDb()
     .select({ count: count() })
     .from(issues)
     .where(
@@ -15,4 +15,4 @@ export async function getTodayIssuesCount(facilityCode: string) {
     );
 
   return countRow?.count ?? 0;
-}
+};
