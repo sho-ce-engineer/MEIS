@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 const transactionMock = vi.fn();
 
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 vi.mock('~/server/db', () => ({
   db: {
     transaction: (...args: unknown[]) => transactionMock(...args),
@@ -65,6 +68,7 @@ describe('copyInspectionItems', () => {
     expect(insertValuesMock).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
+        inspectionItemId: expect.stringMatching(UUID_V4),
         inspectionItemCategory: '外装点検',
         equipmentModel: 'CT300',
         inspectionType: '日常点検',
@@ -77,6 +81,9 @@ describe('copyInspectionItems', () => {
         min: '0',
         max: '100',
       }),
+    );
+    expect(insertValuesMock.mock.calls[0]?.[0].inspectionItemId).not.toBe(
+      insertValuesMock.mock.calls[1]?.[0].inspectionItemId,
     );
   });
 

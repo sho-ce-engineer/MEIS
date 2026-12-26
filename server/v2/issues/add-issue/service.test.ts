@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 const insertMock = vi.fn();
 
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 vi.mock('~/server/db', () => ({
   db: {
     insert: (...args: unknown[]) => insertMock(...args),
@@ -18,7 +21,7 @@ const baseParams = {
 };
 
 describe('addIssue', () => {
-  it('DB正常応答の場合、facilityCodeを含むissue_idでINSERTする', async () => {
+  it('DB正常応答の場合、UUIDのissue_idでINSERTする', async () => {
     const valuesMock = vi.fn().mockResolvedValue(undefined);
     insertMock.mockReturnValue({ values: valuesMock });
 
@@ -27,7 +30,7 @@ describe('addIssue', () => {
 
     expect(valuesMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        issueId: expect.stringMatching(/^FAC001IssueId\d{14}R\d{6}$/),
+        issueId: expect.stringMatching(UUID_V4),
         reportedDate: baseParams.reportedDate,
         reporter: baseParams.reporter,
         location: baseParams.location,
