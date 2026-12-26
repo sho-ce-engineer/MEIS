@@ -1,22 +1,22 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Variables } from '~/server/v2/auth/middleware';
-import { addInspectionItemRequestSchema } from '~/server/v2/inspection/items/add-inspection-item/domain';
-import { addInspectionItem } from '~/server/v2/inspection/items/add-inspection-item/service';
-import { copyInspectionItemsRequestSchema } from '~/server/v2/inspection/items/copy-inspection-items/domain';
-import { copyInspectionItems } from '~/server/v2/inspection/items/copy-inspection-items/service';
-import { deleteInspectionItemRequestSchema } from '~/server/v2/inspection/items/delete-inspection-item/domain';
-import { deleteInspectionItem } from '~/server/v2/inspection/items/delete-inspection-item/service';
-import { listInspectionItemDetailsRequestSchema } from '~/server/v2/inspection/items/list-inspection-item-details/domain';
-import { listInspectionItemDetails } from '~/server/v2/inspection/items/list-inspection-item-details/service';
-import { listInspectionItemsRequestSchema } from '~/server/v2/inspection/items/list-inspection-items/domain';
-import { listInspectionItems } from '~/server/v2/inspection/items/list-inspection-items/service';
-import { listInspectionTypesRequestSchema } from '~/server/v2/inspection/items/list-inspection-types/domain';
-import { listInspectionTypes } from '~/server/v2/inspection/items/list-inspection-types/service';
-import { saveSortedInspectionItemsRequestSchema } from '~/server/v2/inspection/items/save-sorted-inspection-items/domain';
-import { saveSortedInspectionItems } from '~/server/v2/inspection/items/save-sorted-inspection-items/service';
-import { updateInspectionItemRequestSchema } from '~/server/v2/inspection/items/update-inspection-item/domain';
-import { updateInspectionItem } from '~/server/v2/inspection/items/update-inspection-item/service';
+import { addInspectionItemRequestSchema } from '~/server/v2/features/inspection/items/add/request-schema';
+import { addInspectionItem } from '~/server/v2/features/inspection/items/add/usecase';
+import { copyInspectionItemsRequestSchema } from '~/server/v2/features/inspection/items/copy/request-schema';
+import { copyInspectionItems } from '~/server/v2/features/inspection/items/copy/usecase';
+import { deleteInspectionItemRequestSchema } from '~/server/v2/features/inspection/items/delete/request-schema';
+import { deleteInspectionItem } from '~/server/v2/features/inspection/items/delete/usecase';
+import { listInspectionItemsRequestSchema } from '~/server/v2/features/inspection/items/list/request-schema';
+import { listInspectionItems } from '~/server/v2/features/inspection/items/list/usecase';
+import { listInspectionItemDetailsRequestSchema } from '~/server/v2/features/inspection/items/list-details/request-schema';
+import { listInspectionItemDetails } from '~/server/v2/features/inspection/items/list-details/usecase';
+import { listInspectionTypesRequestSchema } from '~/server/v2/features/inspection/items/list-types/request-schema';
+import { listInspectionTypes } from '~/server/v2/features/inspection/items/list-types/usecase';
+import { reorderInspectionItemsRequestSchema } from '~/server/v2/features/inspection/items/reorder/request-schema';
+import { reorderInspectionItems } from '~/server/v2/features/inspection/items/reorder/usecase';
+import { updateInspectionItemRequestSchema } from '~/server/v2/features/inspection/items/update/request-schema';
+import { updateInspectionItem } from '~/server/v2/features/inspection/items/update/usecase';
 import { zValidator } from '~/server/v2/lib/z-validator';
 
 const app = new Hono<{ Variables: Variables }>();
@@ -239,13 +239,13 @@ app
   )
   .put(
     '/sorted',
-    zValidator('json', saveSortedInspectionItemsRequestSchema),
+    zValidator('json', reorderInspectionItemsRequestSchema),
     async (c) => {
       const facilityCode = c.get('facilityCode');
       const { updatedItems } = c.req.valid('json');
 
       try {
-        await saveSortedInspectionItems({ facilityCode, updatedItems });
+        await reorderInspectionItems({ facilityCode, updatedItems });
         return c.body(null, 204);
       } catch (error) {
         console.error(

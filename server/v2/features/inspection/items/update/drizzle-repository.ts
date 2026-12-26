@@ -1,12 +1,12 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 import {
   type NumericValue,
   toNumericColumn,
-} from '~/server/v2/inspection/items/lib/toNumericColumn';
+} from '~/server/v2/features/inspection/items/lib/to-numeric-column';
 
-export interface UpdateInspectionItemParams {
+export interface UpdateInspectionItemRowParams {
   facilityCode: string;
   inspectionItemId: string;
   inspectionType: string;
@@ -22,7 +22,7 @@ export interface UpdateInspectionItemParams {
   upperLimit?: NumericValue;
 }
 
-export async function updateInspectionItem({
+export async function updateInspectionItemRow({
   facilityCode,
   inspectionItemId,
   inspectionType,
@@ -36,8 +36,8 @@ export async function updateInspectionItem({
   suffix,
   lowerLimit,
   upperLimit,
-}: UpdateInspectionItemParams) {
-  const [row] = await db
+}: UpdateInspectionItemRowParams) {
+  const [row] = await getDb()
     .update(inspectionItems)
     .set({
       inspectionType,

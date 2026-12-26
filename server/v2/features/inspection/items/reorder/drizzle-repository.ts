@@ -1,17 +1,17 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 
-export interface SaveSortedInspectionItemsParams {
+export interface UpdateInspectionItemRowsParams {
   facilityCode: string;
   updatedItems: Record<string, { inspectionItemId: string }[]>;
 }
 
-export async function saveSortedInspectionItems({
+export async function updateInspectionItemRows({
   facilityCode,
   updatedItems,
-}: SaveSortedInspectionItemsParams) {
-  await db.transaction(async (tx) => {
+}: UpdateInspectionItemRowsParams) {
+  await getDb().transaction(async (tx) => {
     for (const items of Object.values(updatedItems)) {
       for (const [i, { inspectionItemId }] of items.entries()) {
         await tx

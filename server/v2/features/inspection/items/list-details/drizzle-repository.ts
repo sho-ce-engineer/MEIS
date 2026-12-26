@@ -1,17 +1,17 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 
-export interface ListInspectionItemDetailsParams {
+export interface SelectInspectionItemDetailRowsParams {
   facilityCode: string;
   inspectionItemIds: string[];
 }
 
-export async function listInspectionItemDetails({
+export async function selectInspectionItemDetailRows({
   facilityCode,
   inspectionItemIds,
-}: ListInspectionItemDetailsParams) {
-  const rows = await db
+}: SelectInspectionItemDetailRowsParams) {
+  const rows = await getDb()
     .select({
       inspectionItemId: inspectionItems.inspectionItemId,
       inspectionItem: inspectionItems.inspectionItem,

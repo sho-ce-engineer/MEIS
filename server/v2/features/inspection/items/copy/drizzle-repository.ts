@@ -1,8 +1,8 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 
-export interface CopyInspectionItemsParams {
+export interface CopyInspectionItemRowsParams {
   facilityCode: string;
   baseEquipmentType: string;
   baseEquipmentModel: string;
@@ -12,7 +12,7 @@ export interface CopyInspectionItemsParams {
   targetInspectionType: string;
 }
 
-export async function copyInspectionItems({
+export async function copyInspectionItemRows({
   facilityCode,
   baseEquipmentType,
   baseEquipmentModel,
@@ -20,8 +20,8 @@ export async function copyInspectionItems({
   targetEquipmentType,
   targetEquipmentModel,
   targetInspectionType,
-}: CopyInspectionItemsParams) {
-  await db.transaction(async (tx) => {
+}: CopyInspectionItemRowsParams) {
+  await getDb().transaction(async (tx) => {
     const baseRows = await tx
       .select({
         inspectionItemCategory: inspectionItems.inspectionItemCategory,

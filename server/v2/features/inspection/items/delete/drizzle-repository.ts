@@ -1,17 +1,17 @@
 import { and, eq } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 
-export interface DeleteInspectionItemParams {
+export interface DeleteInspectionItemRowParams {
   facilityCode: string;
   inspectionItemId: string;
 }
 
-export async function deleteInspectionItem({
+export async function deleteInspectionItemRow({
   facilityCode,
   inspectionItemId,
-}: DeleteInspectionItemParams) {
-  await db
+}: DeleteInspectionItemRowParams) {
+  await getDb()
     .delete(inspectionItems)
     .where(
       and(

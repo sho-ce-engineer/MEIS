@@ -1,8 +1,8 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 
-export interface ListInspectionItemsParams {
+export interface SelectInspectionItemRowsParams {
   facilityCode: string;
   equipmentModel: string;
   inspectionType: string;
@@ -18,12 +18,12 @@ const categoryOrder = sql`
   END
 `;
 
-export async function listInspectionItems({
+export async function selectInspectionItemRows({
   facilityCode,
   equipmentModel,
   inspectionType,
-}: ListInspectionItemsParams) {
-  const rows = await db
+}: SelectInspectionItemRowsParams) {
+  const rows = await getDb()
     .select({
       inspectionType: inspectionItems.inspectionType,
       inspectionItemId: inspectionItems.inspectionItemId,
