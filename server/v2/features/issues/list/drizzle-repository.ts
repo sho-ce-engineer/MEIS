@@ -1,6 +1,5 @@
-import { formatInTimeZone } from 'date-fns-tz';
 import { and, asc, count, desc, eq, ilike, type SQL, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { issues } from '~/server/db/schema';
 
 const sortColumnMap = {
@@ -20,7 +19,7 @@ export interface FilterCriteria {
   location?: string;
 }
 
-export interface ListIssuesParams {
+export interface SelectIssueRowsParams {
   page: number;
   itemsPerPage: number;
   sortRow: SortRow;
@@ -29,7 +28,7 @@ export interface ListIssuesParams {
   facilityCode: string;
 }
 
-function buildFilterConditions(filterCriteria: FilterCriteria): SQL[] {
+const buildFilterConditions = (filterCriteria: FilterCriteria): SQL[] => {
   const conditions: SQL[] = [];
 
   if (filterCriteria.reportedDate) {
@@ -47,23 +46,33 @@ function buildFilterConditions(filterCriteria: FilterCriteria): SQL[] {
   }
 
   return conditions;
-}
+};
 
-export async function listIssues({
+type CountIssueRowsParams = Pick<
+  SelectIssueRowsParams,
+  'facilityCode' | 'filterCriteria'
+>;
+
+const buildWhereCondition = ({
+  facilityCode,
+  filterCriteria,
+}: CountIssueRowsParams) =>
+  and(
+    eq(issues.facilityCode, facilityCode),
+    ...buildFilterConditions(filterCriteria),
+  );
+
+export const selectIssueRows = async ({
   page,
   itemsPerPage,
   sortRow,
   sortOrder,
   filterCriteria,
   facilityCode,
-}: ListIssuesParams) {
+}: SelectIssueRowsParams) => {
   const orderFn = sortOrder === 'asc' ? asc : desc;
-  const whereCondition = and(
-    eq(issues.facilityCode, facilityCode),
-    ...buildFilterConditions(filterCriteria),
-  );
 
-  const rows = await db
+  return getDb()
     .select({
       issueId: issues.issueId,
       reportedDate: issues.reportedDate,
@@ -73,23 +82,17 @@ export async function listIssues({
       description: issues.description,
     })
     .from(issues)
-    .where(whereCondition)
+    .where(buildWhereCondition({ facilityCode, filterCriteria }))
     .orderBy(orderFn(sortColumnMap[sortRow]))
     .limit(itemsPerPage)
     .offset((page - 1) * itemsPerPage);
+};
 
-  const formattedRows = rows.map((row) => ({
-    ...row,
-    reportedDate: row.reportedDate
-      ? formatInTimeZone(row.reportedDate, 'Asia/Tokyo', 'yyyy-MM-dd')
-      : row.reportedDate,
-  }));
-
-  const [countRow] = await db
+export const countIssueRows = async (params: CountIssueRowsParams) => {
+  const [countRow] = await getDb()
     .select({ total: count() })
     .from(issues)
-    .where(whereCondition);
-  const total = countRow?.total ?? 0;
+    .where(buildWhereCondition(params));
 
-  return { items: formattedRows, total };
-}
+  return countRow?.total ?? 0;
+};
