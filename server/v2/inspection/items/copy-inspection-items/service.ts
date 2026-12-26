@@ -1,7 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
-import { generateInspectionItemId } from '~/server/v2/inspection/items/lib/generateInspectionItemId';
 
 export interface CopyInspectionItemsParams {
   facilityCode: string;
@@ -48,7 +47,7 @@ export async function copyInspectionItems({
 
     for (const row of baseRows) {
       await tx.insert(inspectionItems).values({
-        inspectionItemId: generateInspectionItemId(facilityCode),
+        inspectionItemId: crypto.randomUUID(),
         inspectionType: targetInspectionType,
         inspectionItemCategory: row.inspectionItemCategory,
         inspectionItem: row.inspectionItem,
