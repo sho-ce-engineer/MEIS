@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import type { Session, User } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,6 +109,38 @@ describe('authOptions: authorize（ログイン時の本人確認）', () => {
     expect(getUserCredentialMock).toHaveBeenCalledWith({
       email: 'test@test.com',
     });
+  });
+
+  // 以前使っていたネイティブ版のbcryptで作ったハッシュ。登録済みのユーザーが、再設定なしでログインできることを確かめる
+  it.each([
+    [
+      '半角',
+      'test-password-123',
+      '$2b$10$U7ocgSiBowYunBhqzDAYuefpVcDY29Z.jjkYHUY60j6xt/53EuDS6',
+    ],
+    [
+      '日本語と絵文字',
+      'パスワード🔑',
+      '$2b$10$EITJ/gL9NPGBURaoxVdLEOuJeMFlm0hLHyi.D8oTdqlPpfEiDs2lq',
+    ],
+    [
+      '72バイトを超える',
+      `${'x'.repeat(72)}tail`,
+      '$2b$10$yZFv.Jjv3qArrutEV6ItU.tFxkCiZu2x3cU4vm5opPdeYOfjr9LMu',
+    ],
+  ])('ネイティブ版のbcryptのハッシュでもログインできる（%s）', async (_, password, hash) => {
+    getUserCredentialMock.mockResolvedValue({
+      userId: 'USER001',
+      password: hash,
+    });
+    const authorize = await loadAuthorize();
+
+    await expect(authorize({ ...validCredentials, password })).resolves.toEqual(
+      { id: 'USER001' },
+    );
+    await expect(
+      authorize({ ...validCredentials, password: `!${password}` }),
+    ).resolves.toBeNull();
   });
 
   it('パスワードが違う場合、nullを返す', async () => {
