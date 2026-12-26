@@ -1,7 +1,6 @@
 import { and, eq, max } from 'drizzle-orm';
 import { db } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
-import { generateInspectionItemId } from '~/server/v2/inspection/items/lib/generateInspectionItemId';
 import {
   type NumericValue,
   toNumericColumn,
@@ -54,7 +53,7 @@ export async function addInspectionItem({
   const [row] = await db
     .insert(inspectionItems)
     .values({
-      inspectionItemId: generateInspectionItemId(facilityCode),
+      inspectionItemId: crypto.randomUUID(),
       inspectionType,
       inspectionItemCategory,
       inspectionItem,

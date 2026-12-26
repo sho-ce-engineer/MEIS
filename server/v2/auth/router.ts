@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { toRomaji } from 'wanakana';
 import { sendMail } from '~/server/mail/send-mail';
 import {
   makeSignupMailText,
@@ -9,13 +8,11 @@ import {
 import { zValidator } from '~/server/v2/lib/zValidator';
 import { addUserRequestSchema } from './add-user/domain';
 import {
-  addFacility,
-  addUser,
+  addInvitedUser,
+  addUserWithFacility,
   getInvitation,
   getUserByEmail,
-  updateInvitationAsUsed,
 } from './add-user/service';
-import { generateUserId } from './lib/generateUserId';
 import { verifyRecaptcha } from './lib/verifyRecaptcha';
 
 const ownerEmail = process.env.EMAIL_SERVICE_OWNER;
@@ -70,8 +67,7 @@ const app = new Hono().post(
       });
     }
 
-    let facilityCode: string;
-    let userRole: string;
+    let newUser: Awaited<ReturnType<typeof addUserWithFacility>>;
     let resolvedFacilityName: string;
 
     if (inviteCode) {
@@ -92,8 +88,16 @@ const app = new Hono().post(
         });
       }
 
-      facilityCode = invitation.facilityCode;
-      userRole = invitation.userRole ?? 'general';
+      newUser = await withDbError('signup', () =>
+        addInvitedUser({
+          userEmail: email,
+          password,
+          userName,
+          facilityCode: invitation.facilityCode,
+          userRole: invitation.userRole ?? 'general',
+          inviteCode,
+        }),
+      );
       resolvedFacilityName = invitation.facilityName ?? '';
     } else {
       if (!facilityName) {
@@ -102,34 +106,15 @@ const app = new Hono().post(
         });
       }
 
-      facilityCode = `facility${toRomaji(facilityName)}`;
-      userRole = 'admin';
-      resolvedFacilityName = facilityName;
-
-      await withDbError('signup', () =>
-        addFacility({ facilityCode, facilityName }),
+      newUser = await withDbError('signup', () =>
+        addUserWithFacility({
+          userEmail: email,
+          password,
+          userName,
+          facilityName,
+        }),
       );
-    }
-
-    const newUser = await withDbError('signup', () =>
-      addUser({
-        userId: generateUserId(facilityCode),
-        userEmail: email,
-        password,
-        userName,
-        facilityCode,
-        userRole,
-      }),
-    );
-    if (!newUser) {
-      console.error('[auth/signup]Inserted user was not returned');
-      throw new HTTPException(500, {
-        message: 'サーバーエラーが発生しました。',
-      });
-    }
-
-    if (inviteCode) {
-      await withDbError('signup', () => updateInvitationAsUsed({ inviteCode }));
+      resolvedFacilityName = facilityName;
     }
 
     const userMail = makeSignupMailText({ userName, userEmail: email });
