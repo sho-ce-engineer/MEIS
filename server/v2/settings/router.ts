@@ -118,7 +118,7 @@ const app = new Hono<{ Variables: Variables }>()
       const facilityName = c.get('facilityName');
       const invitedByUserId = c.get('userId');
 
-      const { email } = c.req.valid('json');
+      const { email, userRole } = c.req.valid('json');
 
       let invitedByUserName: Awaited<ReturnType<typeof getInviterName>>;
 
@@ -149,7 +149,7 @@ const app = new Hono<{ Variables: Variables }>()
         await addInvitation({
           email,
           facilityCode,
-          userRole: 'admin',
+          userRole,
           invitedByUserId,
           inviteCode,
         });
