@@ -51,8 +51,6 @@ Vue側（frontend）のテストは現時点で未整備。
 
 ## コードスタイル / Code Style
 - フォーマッター、リンター: **Biome** を使用（`npx biome check --write .` でソースコードを整形・import整理）
-- ブランチ名は <type>/<内容をkebab-case> とし、typeはConventional Commitsのtype語彙（feat/fix/chore/refactor/docsなど）から選ぶ。
-    -  例: feat/add-login-form
 - `server/v2/`配下のコーディング規約は [server/v2/AGENTS.md](server/v2/AGENTS.md) を参照
 
 
@@ -60,17 +58,8 @@ Vue側（frontend）のテストは現時点で未整備。
 - **秘密情報は厳重に管理**: APIキーやパスワードなど秘密情報は`.env`や環境変数から読み込み、絶対にGitに含めない
 - **ローカル開発でのメール送信（Resend）**:開発時に招待メール等の送信を動作確認する際は、実在アドレス宛に送らず、必ず`to`をResend予約のテストアドレス（例: `delivered@resend.dev`）に差し替えて実行する
 
-## Commit & Push
-- 指示もなく勝手にCommitやPushをしない。明示的に「Commitして」と言われた時のみ実行する。
-- commitの指示があった場合は、Commitメッセージの草案、`git add`、までとする。
-- 基本的に、1 PR(push) = 1 issue とする
-- 実装とテストは別Commitとする
-- Commit時のタイトルは、Conventional Commitsに準拠する
-    - 例）<type>(対象レイヤー、apiやwebなど): < 日本語で一行で完結にまとめる >
-    - 例）大きなPJのissueの場合は、「<type>(対象レイヤー/PJの略):~」
-- 詳細な内容は箇条書きで、日本語で簡潔にまとめる。AIのシグネチャは含まない
-- コミットメッセージは"何をしたか"だけ書く。"なぜそう設計したか"はPR descriptionで説明する（PJ全体に効く判断はADRに記録し、PRからリンクする）
-- mainに直接Commitする場合は、設計意図をコミットメッセージに含んで良い。ただし、長文にならないよう端的にまとめること
+## 作業の手順
+着手・コミット・PRの決まりは、[.claude/skills/](.claude/skills/)の`start-work`・`commit`・`pull-request`を参照
 
 ## 参考文献
 FWもしくはライブラリについて調べる際は、以下のような公式ソースをベースに検討すること。
