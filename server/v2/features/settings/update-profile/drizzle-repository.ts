@@ -1,26 +1,24 @@
-import bcrypt from 'bcryptjs';
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { users } from '~/server/db/schema';
 
-export interface UpdateUserDataParams {
+export interface UpdateProfileRowParams {
   userId: string;
   facilityCode: string;
   userName: string;
   userEmail: string;
-  password?: string;
+  /** 渡さなければ、今のパスワードのまま */
+  hashedPassword?: string;
 }
 
-export const updateUserData = async ({
+export const updateProfileRow = async ({
   userId,
   facilityCode,
   userName,
   userEmail,
-  password,
-}: UpdateUserDataParams) => {
-  const hashedPassword = password ? await bcrypt.hash(password, 10) : undefined;
-
-  const [row] = await db
+  hashedPassword,
+}: UpdateProfileRowParams) => {
+  const [row] = await getDb()
     .update(users)
     .set({
       userName,

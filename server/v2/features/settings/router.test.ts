@@ -9,45 +9,45 @@ process.env.FRONTEND_URL ??= 'http://localhost:3000';
 
 const updateUserRoleMock = vi.fn();
 const deleteUserMock = vi.fn();
-const updateUserDataMock = vi.fn();
+const updateProfileMock = vi.fn();
 const listUsersMock = vi.fn();
 
-vi.mock('./admin/update-role/service', () => ({
+vi.mock('./update-user-role/usecase', () => ({
   updateUserRole: (...args: unknown[]) => updateUserRoleMock(...args),
 }));
 
-vi.mock('./admin/delete-user/service', () => ({
+vi.mock('./delete-user/usecase', () => ({
   deleteUser: (...args: unknown[]) => deleteUserMock(...args),
 }));
 
-vi.mock('./users/update-user-data/service', () => ({
-  updateUserData: (...args: unknown[]) => updateUserDataMock(...args),
+vi.mock('./update-profile/usecase', () => ({
+  updateProfile: (...args: unknown[]) => updateProfileMock(...args),
 }));
 
-vi.mock('./admin/list-users/service', () => ({
+vi.mock('./list-users/usecase', () => ({
   listUsers: (...args: unknown[]) => listUsersMock(...args),
 }));
 
-const addInvitationMock = vi.fn();
-const getInviterNameMock = vi.fn();
+const insertInvitationRowMock = vi.fn();
+const selectInviterNameMock = vi.fn();
 const sendMailMock = vi.fn();
 const makeInvitationMailTxtMock = vi.fn();
 
-vi.mock('./admin/invite-user/service', () => ({
-  addInvitation: (...args: unknown[]) => addInvitationMock(...args),
-  getInviterName: (...args: unknown[]) => getInviterNameMock(...args),
+vi.mock('./invite-user/drizzle-repository', () => ({
+  insertInvitationRow: (...args: unknown[]) => insertInvitationRowMock(...args),
+  selectInviterName: (...args: unknown[]) => selectInviterNameMock(...args),
 }));
 
 vi.mock('~/server/mail/send-mail', () => ({
   sendMail: (...args: unknown[]) => sendMailMock(...args),
 }));
 
-vi.mock('~/server/utils/makeInviteMailText', () => ({
+vi.mock('./lib/make-invite-mail-text', () => ({
   makeInvitationMailTxt: (...args: unknown[]) =>
     makeInvitationMailTxtMock(...args),
 }));
 
-vi.mock('~/server/utils/generateInviteCode', () => ({
+vi.mock('./lib/generate-invite-code', () => ({
   generateInviteCode: () => 'test-invite-code',
 }));
 
@@ -246,7 +246,7 @@ describe('settings router: PATCH /user-data', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    updateUserDataMock.mockReset();
+    updateProfileMock.mockReset();
   });
 
   afterEach(() => {
@@ -254,7 +254,7 @@ describe('settings router: PATCH /user-data', () => {
   });
 
   it('バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    updateUserDataMock.mockResolvedValue({
+    updateProfileMock.mockResolvedValue({
       userName: '山田太郎',
       userEmail: 'yamada@example.com',
     });
@@ -267,7 +267,7 @@ describe('settings router: PATCH /user-data', () => {
     });
 
     expect(res.status).toBe(204);
-    expect(updateUserDataMock).toHaveBeenCalledWith(
+    expect(updateProfileMock).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'user-1',
         facilityCode: 'FAC001',
@@ -278,7 +278,7 @@ describe('settings router: PATCH /user-data', () => {
   });
 
   it('該当するレコードが無い場合、404になる', async () => {
-    updateUserDataMock.mockResolvedValue(undefined);
+    updateProfileMock.mockResolvedValue(undefined);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/settings/user-data', {
@@ -297,7 +297,7 @@ describe('settings router: PATCH /user-data', () => {
       'error',
     );
     pgError.code = '23505';
-    updateUserDataMock.mockRejectedValue(
+    updateProfileMock.mockRejectedValue(
       new DrizzleQueryError('update users...', [], pgError),
     );
 
@@ -312,7 +312,7 @@ describe('settings router: PATCH /user-data', () => {
   });
 
   it('その他のDBエラーの場合、500になる', async () => {
-    updateUserDataMock.mockRejectedValue(new Error('DB接続エラー'));
+    updateProfileMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/settings/user-data', {
@@ -333,7 +333,7 @@ describe('settings router: PATCH /user-data', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(updateUserDataMock).not.toHaveBeenCalled();
+    expect(updateProfileMock).not.toHaveBeenCalled();
   });
 
   it('userEmailが無い場合、400になる', async () => {
@@ -345,7 +345,7 @@ describe('settings router: PATCH /user-data', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(updateUserDataMock).not.toHaveBeenCalled();
+    expect(updateProfileMock).not.toHaveBeenCalled();
   });
 });
 
@@ -445,9 +445,9 @@ describe('settings router: POST /invitations', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    addInvitationMock.mockReset();
-    getInviterNameMock.mockReset();
-    getInviterNameMock.mockResolvedValue('山田太郎');
+    insertInvitationRowMock.mockReset();
+    selectInviterNameMock.mockReset();
+    selectInviterNameMock.mockResolvedValue('山田太郎');
     sendMailMock.mockReset();
     makeInvitationMailTxtMock.mockReset();
     makeInvitationMailTxtMock.mockReturnValue({
@@ -461,7 +461,7 @@ describe('settings router: POST /invitations', () => {
   });
 
   it('バリデーション成功・DB書き込み成功・メール送信成功の場合、204を返す', async () => {
-    addInvitationMock.mockResolvedValue({
+    insertInvitationRowMock.mockResolvedValue({
       id: 1,
       inviteCode: 'test-invite-code',
     });
@@ -479,7 +479,7 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(204);
-    expect(addInvitationMock).toHaveBeenCalledWith(
+    expect(insertInvitationRowMock).toHaveBeenCalledWith(
       expect.objectContaining({
         email: 'invitee@example.com',
         facilityCode: 'FAC001',
@@ -504,7 +504,7 @@ describe('settings router: POST /invitations', () => {
   });
 
   it('DB書き込みが失敗した場合、500になりメール送信は呼ばれない', async () => {
-    addInvitationMock.mockRejectedValue(new Error('DB接続エラー'));
+    insertInvitationRowMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/settings/invitations', {
@@ -518,7 +518,7 @@ describe('settings router: POST /invitations', () => {
   });
 
   it('メール送信が失敗した場合、500になる', async () => {
-    addInvitationMock.mockResolvedValue({
+    insertInvitationRowMock.mockResolvedValue({
       id: 1,
       inviteCode: 'test-invite-code',
     });
@@ -535,7 +535,7 @@ describe('settings router: POST /invitations', () => {
   });
 
   it('招待者のIDはトークンのuserId、名前はDBの値を使う', async () => {
-    addInvitationMock.mockResolvedValue({
+    insertInvitationRowMock.mockResolvedValue({
       id: 1,
       inviteCode: 'test-invite-code',
     });
@@ -549,11 +549,11 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(204);
-    expect(getInviterNameMock).toHaveBeenCalledWith({
+    expect(selectInviterNameMock).toHaveBeenCalledWith({
       userId: 'user-1',
       facilityCode: 'FAC001',
     });
-    expect(addInvitationMock).toHaveBeenCalledWith(
+    expect(insertInvitationRowMock).toHaveBeenCalledWith(
       expect.objectContaining({ invitedByUserId: 'user-1' }),
     );
     expect(makeInvitationMailTxtMock).toHaveBeenCalledWith(
@@ -573,13 +573,13 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(getInviterNameMock).not.toHaveBeenCalled();
-    expect(addInvitationMock).not.toHaveBeenCalled();
+    expect(selectInviterNameMock).not.toHaveBeenCalled();
+    expect(insertInvitationRowMock).not.toHaveBeenCalled();
     expect(sendMailMock).not.toHaveBeenCalled();
   });
 
   it('招待者の名前が取得できない場合、500になり招待レコードは作らない', async () => {
-    getInviterNameMock.mockResolvedValue(undefined);
+    selectInviterNameMock.mockResolvedValue(undefined);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/settings/invitations', {
@@ -589,12 +589,12 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(500);
-    expect(addInvitationMock).not.toHaveBeenCalled();
+    expect(insertInvitationRowMock).not.toHaveBeenCalled();
     expect(sendMailMock).not.toHaveBeenCalled();
   });
 
   it('招待者の名前の取得でDBエラーの場合、500になり招待レコードは作らない', async () => {
-    getInviterNameMock.mockRejectedValue(new Error('DB接続エラー'));
+    selectInviterNameMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/settings/invitations', {
@@ -604,7 +604,7 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(500);
-    expect(addInvitationMock).not.toHaveBeenCalled();
+    expect(insertInvitationRowMock).not.toHaveBeenCalled();
     expect(sendMailMock).not.toHaveBeenCalled();
   });
 
@@ -617,14 +617,14 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(addInvitationMock).not.toHaveBeenCalled();
+    expect(insertInvitationRowMock).not.toHaveBeenCalled();
   });
 
   it.each([
     'admin',
     'general',
   ])('userRoleが%sの場合、その権限で招待を保存する', async (userRole) => {
-    addInvitationMock.mockResolvedValue({
+    insertInvitationRowMock.mockResolvedValue({
       id: 1,
       inviteCode: 'test-invite-code',
     });
@@ -638,7 +638,7 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(204);
-    expect(addInvitationMock).toHaveBeenCalledWith(
+    expect(insertInvitationRowMock).toHaveBeenCalledWith(
       expect.objectContaining({ userRole }),
     );
   });
@@ -655,8 +655,8 @@ describe('settings router: POST /invitations', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(getInviterNameMock).not.toHaveBeenCalled();
-    expect(addInvitationMock).not.toHaveBeenCalled();
+    expect(selectInviterNameMock).not.toHaveBeenCalled();
+    expect(insertInvitationRowMock).not.toHaveBeenCalled();
     expect(sendMailMock).not.toHaveBeenCalled();
   });
 });

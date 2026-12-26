@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, isNull } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { users } from '~/server/db/schema';
 
 const sortColumnMap = {
@@ -10,7 +10,7 @@ const sortColumnMap = {
 export type SortRow = keyof typeof sortColumnMap;
 export type SortOrder = 'asc' | 'desc';
 
-export interface ListUsersParams {
+export interface SelectUserRowsParams {
   facilityCode: string;
   page: number;
   itemsPerPage: number;
@@ -18,16 +18,16 @@ export interface ListUsersParams {
   sortOrder: SortOrder;
 }
 
-export const listUsers = async ({
+export const selectUserRows = async ({
   facilityCode,
   page,
   itemsPerPage,
   sortRow,
   sortOrder,
-}: ListUsersParams) => {
+}: SelectUserRowsParams) => {
   const orderFn = sortOrder === 'asc' ? asc : desc;
 
-  const rows = await db
+  return await getDb()
     .select({
       userId: users.userId,
       userName: users.userName,
@@ -38,12 +38,17 @@ export const listUsers = async ({
     .orderBy(orderFn(sortColumnMap[sortRow]))
     .limit(itemsPerPage)
     .offset((page - 1) * itemsPerPage);
+};
 
-  const [countRow] = await db
+export interface CountUserRowsParams {
+  facilityCode: string;
+}
+
+export const countUserRows = async ({ facilityCode }: CountUserRowsParams) => {
+  const [row] = await getDb()
     .select({ total: count() })
     .from(users)
     .where(and(eq(users.facilityCode, facilityCode), isNull(users.deletedAt)));
-  const total = countRow?.total ?? 0;
 
-  return { items: rows, total };
+  return row?.total ?? 0;
 };
