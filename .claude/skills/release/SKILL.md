@@ -8,7 +8,7 @@ description: MEISを本番に出すときの手順。releaseブランチを進�
 - `main`：レビュー済みの変更が入る。マージしても本番は変わらない
 - `release`：本番に出す版。Renderはこのブランチをデプロイする
 
-本番に出すのは、ユーザーに頼まれたときだけ。`release`には直接コミットせず、`main`にある版まで進めるだけにする。
+`release`には直接コミットせず、`main`にある版まで進めるだけにする。
 
 ## 1. 出す前に確かめる
 
@@ -17,23 +17,25 @@ description: MEISを本番に出すときの手順。releaseブランチを進�
 - [ ] マイグレーションがあるなら、PRの本文に書いた「適用の前に確かめること」を済ませた
 - [ ] マイグレーションがあるなら、NeonでDBのバックアップ（ブランチ）を作った
 
-## 2. releaseを進める
+## 2. 本番に出す
 
-```bash
-git push origin origin/main:release
-```
+出すタイミングはユーザーが決め、ユーザーが操作する。AIは、頼まれない限りこのworkflowを動かさない。
 
-早送りだけで進むので、PRは作らない（squashでマージすると、`main`と履歴が分かれて次から衝突する）。拒否されたら、`release`に`main`に無いコミットがある。force pushをせず、原因を確かめる。
+GitHubの[Actions → Release](https://github.com/sho-ce-engineer/MEIS/actions/workflows/release.yml)で「Run workflow」を押す。マイグレーションがあるときは、バックアップのチェックを付ける（付けないと、何もせずに止まる）。
 
-Renderの自動デプロイがオフなら、続けてRenderの画面から手動でデプロイする。
+- `.github/workflows/release.yml`が`release`を`main`の最新まで早送りし、Renderの自動デプロイが動く
+- `release`へのPRは作らない。squashでマージすると`main`と履歴が分かれ、次から進められなくなる
+- 「mainに無いコミットがある」と出て止まったら、force pushをせず、原因を確かめる
 
 ## 3. デプロイの中で起きること
 
-Renderのビルドコマンドは次のとおり。
+Renderの設定は次のとおり。
 
-```bash
-npm install && npm run build && npm run db:migrate
-```
+| 項目 | 値 |
+| --- | --- |
+| Branch | `release` |
+| Build Command | `npm install && npm run build && npm run db:migrate` |
+| Auto-Deploy | On Commit |
 
 - `db:migrate`（`scripts/migrate.mjs`）は、未適用のマイグレーションをまとめて1つのトランザクションで適用する。失敗したら全部取り消され、デプロイも失敗して、前の版が動き続ける
 - 適用の記録が無い既存のDBでは、`0000`を適用済みと記録してから、`0001`以降を適用する
