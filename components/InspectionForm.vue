@@ -238,7 +238,6 @@ const {
   clearEntry,
   trackEquipment,
 } = useInspectionEntry();
-const userId = ref(props.users[0].id);
 const userName = ref(props.users[0].name);
 const loading = ref(false);
 const confirmationDialog = ref(false);
@@ -437,7 +436,6 @@ const generateResultData = (item: InspectionItem) => {
   // 送信するデータを整形
   return {
     resultId: inspectionResultId,
-    userId: userId.value,
     inspectionItemId: item.inspectionItemId,
     equipmentId: inputEquipmentId.value,
     equipmentSerialNumber: equipment.value?.equipmentSerialNumber,
