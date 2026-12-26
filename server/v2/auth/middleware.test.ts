@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 
 const TEST_SECRET = 'test-secret-key';
 
-vi.mock('~/server/v2/auth/get-session/service', () => ({
+vi.mock('~/server/v2/auth/drizzle-repository', () => ({
   getSessionUser: vi.fn(),
 }));
 
@@ -30,7 +30,7 @@ describe('SECRET_KEY未設定時', () => {
 
   it('SECRET_KEYが設定されていないとモジュール読み込み時にエラーになる', async () => {
     delete process.env.SECRET_KEY;
-    await expect(import('~/server/v2/auth')).rejects.toThrow(
+    await expect(import('~/server/v2/auth/middleware')).rejects.toThrow(
       'SECRET_KEY is not configured',
     );
   });
@@ -44,13 +44,13 @@ describe('authMiddleware', () => {
 
   async function mockSessionUser() {
     const { getSessionUser } = await import(
-      '~/server/v2/auth/get-session/service'
+      '~/server/v2/auth/drizzle-repository'
     );
     return vi.mocked(getSessionUser).mockReset().mockResolvedValue(sessionUser);
   }
 
   async function buildApp() {
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { errorHandler } = await import('~/server/v2/lib/error-handler');
     return new Hono<{ Variables: Variables }>()
       .use('*', authMiddleware)
@@ -188,7 +188,7 @@ describe('authMiddleware', () => {
 
   it('認証を通過した後のハンドラーのエラーは、メッセージを書き換えない', async () => {
     await mockSessionUser();
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { errorHandler } = await import('~/server/v2/lib/error-handler');
     const { HTTPException } = await import('hono/http-exception');
     const app = new Hono()

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Variables } from '~/server/v2/auth';
+import type { Variables } from '~/server/v2/auth/middleware';
 
 const addIssueMock = vi.fn();
 const deleteIssueMock = vi.fn();
@@ -119,7 +119,7 @@ describe('issues router: POST /list', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: issuesRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -204,7 +204,7 @@ describe('issues router: POST /', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: issuesRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -267,7 +267,7 @@ describe('issues router: GET /count', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: issuesRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()
@@ -326,7 +326,7 @@ describe('issues router: DELETE /', () => {
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
 
-    const { authMiddleware } = await import('~/server/v2/auth');
+    const { authMiddleware } = await import('~/server/v2/auth/middleware');
     const { default: issuesRouter } = await import('./router');
 
     const app = new Hono<{ Variables: Variables }>()

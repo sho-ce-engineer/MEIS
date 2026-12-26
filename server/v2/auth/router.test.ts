@@ -11,7 +11,7 @@ const addUserWithFacilityMock = vi.fn();
 const addInvitedUserMock = vi.fn();
 const sendMailMock = vi.fn();
 
-vi.mock('~/server/v2/auth/lib/verifyRecaptcha', () => ({
+vi.mock('~/server/v2/lib/verify-recaptcha', () => ({
   verifyRecaptcha: (...args: unknown[]) => verifyRecaptchaMock(...args),
 }));
 
