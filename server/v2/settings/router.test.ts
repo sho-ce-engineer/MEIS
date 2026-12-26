@@ -63,6 +63,7 @@ async function buildAppWithFacilityCode(
       c.set('facilityCode', facilityCode);
       c.set('facilityName', facilityName);
       c.set('userId', userId);
+      c.set('userRole', 'admin');
       await next();
     })
     .route('/settings', settingsRouter);
