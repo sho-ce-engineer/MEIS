@@ -1,4 +1,3 @@
-import { formatInTimeZone } from 'date-fns-tz';
 import { db } from '~/server/db';
 import { issues } from '~/server/db/schema';
 
@@ -11,16 +10,6 @@ export interface AddIssueParams {
   equipmentId: string;
 }
 
-function generateIssueId(facilityCode: string): string {
-  const yyyymmddhhmmss = formatInTimeZone(
-    new Date(),
-    'Asia/Tokyo',
-    'yyyyMMddHHmmss',
-  );
-  const randomNumber = Math.floor(100000 + Math.random() * 900000);
-  return `${facilityCode}IssueId${yyyymmddhhmmss}R${randomNumber}`;
-}
-
 export async function addIssue({
   facilityCode,
   reportedDate,
@@ -30,7 +19,7 @@ export async function addIssue({
   equipmentId,
 }: AddIssueParams) {
   await db.insert(issues).values({
-    issueId: generateIssueId(facilityCode),
+    issueId: crypto.randomUUID(),
     reportedDate,
     reporter,
     location,
