@@ -5,7 +5,7 @@ import {
   makeSignupMailText,
   makeSignupNotificationMailText,
 } from '~/server/utils/makeSignupMailText';
-import { zValidator } from '~/server/v2/lib/zValidator';
+import { zValidator } from '~/server/v2/lib/z-validator';
 import { addUserRequestSchema } from './add-user/domain';
 import {
   addInvitedUser,
