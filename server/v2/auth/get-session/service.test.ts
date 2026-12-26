@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const selectMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     select: (...args: unknown[]) => selectMock(...args),
-  },
+  }),
 }));
 
 const mockSelectResult = (result: Promise<unknown>) => {
