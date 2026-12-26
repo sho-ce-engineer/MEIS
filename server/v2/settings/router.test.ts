@@ -437,6 +437,7 @@ describe('settings router: POST /users', () => {
 describe('settings router: POST /invitations', () => {
   const validBody = {
     email: 'invitee@example.com',
+    userRole: 'general',
   };
 
   beforeEach(() => {
@@ -479,7 +480,7 @@ describe('settings router: POST /invitations', () => {
       expect.objectContaining({
         email: 'invitee@example.com',
         facilityCode: 'FAC001',
-        userRole: 'admin',
+        userRole: 'general',
         invitedByUserId: 'user-1',
         inviteCode: 'test-invite-code',
       }),
@@ -609,10 +610,50 @@ describe('settings router: POST /invitations', () => {
     const res = await app.request('/settings/invitations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ userRole: 'general' }),
     });
 
     expect(res.status).toBe(400);
     expect(addInvitationMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'admin',
+    'general',
+  ])('userRoleが%sの場合、その権限で招待を保存する', async (userRole) => {
+    addInvitationMock.mockResolvedValue({
+      id: 1,
+      inviteCode: 'test-invite-code',
+    });
+    sendMailMock.mockResolvedValue(undefined);
+
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request('/settings/invitations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validBody, userRole }),
+    });
+
+    expect(res.status).toBe(204);
+    expect(addInvitationMock).toHaveBeenCalledWith(
+      expect.objectContaining({ userRole }),
+    );
+  });
+
+  it.each([
+    ['無い', undefined],
+    ['決まった値以外の', 'owner'],
+  ])('userRoleが%s場合、400になり何もしない', async (_, userRole) => {
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request('/settings/invitations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validBody, userRole }),
+    });
+
+    expect(res.status).toBe(400);
+    expect(getInviterNameMock).not.toHaveBeenCalled();
+    expect(addInvitationMock).not.toHaveBeenCalled();
+    expect(sendMailMock).not.toHaveBeenCalled();
   });
 });
