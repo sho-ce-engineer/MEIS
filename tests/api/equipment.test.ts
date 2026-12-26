@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { equipmentLedger } from '~/server/db/schema';
 import { addEquipment, addTwoFacilities } from '../support/seed';
 import { startApi } from '../support/startApi';
 
@@ -224,6 +225,24 @@ describe('機器の更新', () => {
       equipmentSerialNumber: 'SN-001',
       equipmentType: 'シリンジポンプ',
     });
+  });
+
+  it('更新すると、更新日時が今の日時に変わる', async () => {
+    await db.update(equipmentLedger).set({ updatedAt: '2024-01-01T00:00:00Z' });
+    const startedAt = Date.now();
+
+    const { status } = await request('PUT', '/equipment/update', {
+      as: 'userA',
+      body: { updatedItem: { ...newEquipment, equipmentName: '変更後' } },
+    });
+
+    expect(status).toBe(204);
+    const [row] = await db
+      .select({ updatedAt: equipmentLedger.updatedAt })
+      .from(equipmentLedger);
+    const updatedAt = new Date(row?.updatedAt ?? 0).getTime();
+    expect(updatedAt).toBeGreaterThanOrEqual(startedAt);
+    expect(updatedAt).toBeLessThanOrEqual(Date.now());
   });
 
   it('他の施設の機器は、読むことも書き換えることもできない', async () => {
