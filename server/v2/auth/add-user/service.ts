@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { eq, sql } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { facilities, invitations, users } from '~/server/db/schema';
 
 export interface GetUserByEmailParams {
@@ -8,7 +8,7 @@ export interface GetUserByEmailParams {
 }
 
 export const getUserByEmail = async ({ email }: GetUserByEmailParams) => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({ userId: users.userId })
     .from(users)
     .where(eq(users.userEmail, email));
@@ -21,7 +21,7 @@ export interface GetInvitationParams {
 }
 
 export const getInvitation = async ({ inviteCode }: GetInvitationParams) => {
-  const [row] = await db
+  const [row] = await getDb()
     .select({
       email: invitations.email,
       facilityCode: invitations.facilityCode,
@@ -36,7 +36,8 @@ export const getInvitation = async ({ inviteCode }: GetInvitationParams) => {
   return row;
 };
 
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Db = ReturnType<typeof getDb>;
+type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 interface InsertUserParams {
   userEmail: string;
@@ -95,7 +96,7 @@ export const addUserWithFacility = async ({
 }: AddUserWithFacilityParams) => {
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  return await db.transaction(async (tx) => {
+  return await getDb().transaction(async (tx) => {
     const facilityCode = crypto.randomUUID();
     await tx.insert(facilities).values({ facilityCode, facilityName });
 
@@ -128,7 +129,7 @@ export const addInvitedUser = async ({
 }: AddInvitedUserParams) => {
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  return await db.transaction(async (tx) => {
+  return await getDb().transaction(async (tx) => {
     const newUser = await insertUser(tx, {
       userEmail,
       hashedPassword,
