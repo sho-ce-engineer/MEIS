@@ -1,23 +1,32 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { insertNewEquipmentRows } from './drizzle-repository';
+import { importEquipment } from './usecase';
 
-const insertNewEquipmentRowsMock = vi.fn();
+vi.mock('./drizzle-repository');
 
-vi.mock('./drizzle-repository', () => ({
-  insertNewEquipmentRows: (...args: unknown[]) =>
-    insertNewEquipmentRowsMock(...args),
-}));
+const baseParams = {
+  facilityCode: 'FAC001',
+  ledgerData: [
+    { equipmentId: 'EQ001', equipmentName: '人工呼吸器A' },
+    { equipmentId: 'EQ002', equipmentName: '人工呼吸器B' },
+  ],
+};
 
 describe('importEquipment', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
   it('受け取った値をそのままrepositoryに渡す', async () => {
-    insertNewEquipmentRowsMock.mockResolvedValue(undefined);
-    const params = {
-      facilityCode: 'FAC001',
-      ledgerData: [{ equipmentId: 'EQ001', equipmentName: '人工呼吸器A' }],
-    };
+    await importEquipment(baseParams);
+    expect(insertNewEquipmentRows).toHaveBeenCalledWith(baseParams);
+  });
 
-    const { importEquipment } = await import('./usecase');
+  it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
+    vi.mocked(insertNewEquipmentRows).mockRejectedValue(
+      new Error('DB接続エラー'),
+    );
 
-    await importEquipment(params);
-    expect(insertNewEquipmentRowsMock).toHaveBeenCalledWith(params);
+    await expect(importEquipment(baseParams)).rejects.toThrow('DB接続エラー');
   });
 });

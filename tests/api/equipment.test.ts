@@ -117,6 +117,42 @@ describe('台帳の一覧', () => {
     expect(both.items.map((item) => item.equipmentId)).toEqual(['ME-002']);
     expect(both.total).toBe(1);
   });
+
+  it.each([
+    ['equipmentType', '吸器'],
+    ['equipmentManufacturer', 'ヴィディ'],
+    ['equipmentSerialNumber', 'n-9'],
+  ])('%sも部分一致で絞り込む', async (key, value) => {
+    await addEquipment(db, {
+      equipmentId: 'ME-005',
+      facilityCode: 'A',
+      equipmentType: '人工呼吸器',
+      equipmentManufacturer: 'コヴィディエン',
+      equipmentSerialNumber: 'SN-999',
+    });
+
+    expect(await listLedgerIds({ filterCriteria: { [key]: value } })).toEqual([
+      'ME-005',
+    ]);
+  });
+
+  it('searchは機器名称の部分一致で絞り込む', async () => {
+    expect(await listLedgerIds({ search: 'ポンプ' })).toEqual([
+      'ME-001',
+      'ME-002',
+    ]);
+  });
+
+  it('空の値は、絞り込みの条件に含めない', async () => {
+    expect(
+      await listLedgerIds({
+        filterCriteria: {
+          equipmentStatus: '',
+          equipmentMaintenanceContract: null,
+        },
+      }),
+    ).toEqual(['ME-001', 'ME-002', 'ME-003']);
+  });
 });
 
 describe('台帳の、決まった値から選ぶ項目の絞り込み', () => {

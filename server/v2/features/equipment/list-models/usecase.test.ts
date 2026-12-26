@@ -1,24 +1,31 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { selectEquipmentModelRows } from './drizzle-repository';
+import { listEquipmentModels } from './usecase';
 
-const selectEquipmentModelRowsMock = vi.fn();
+vi.mock('./drizzle-repository');
 
-vi.mock('./drizzle-repository', () => ({
-  selectEquipmentModelRows: (...args: unknown[]) =>
-    selectEquipmentModelRowsMock(...args),
-}));
+const baseParams = { facilityCode: 'FAC001', equipmentType: '人工呼吸器' };
 
 describe('listEquipmentModels', () => {
-  it('受け取った値をそのままrepositoryに渡し、結果をそのまま返す', async () => {
-    selectEquipmentModelRowsMock.mockResolvedValue([
-      { equipmentModel: 'ModelA' },
-    ]);
-    const params = { facilityCode: 'FAC001', equipmentType: '人工呼吸器' };
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
 
-    const { listEquipmentModels } = await import('./usecase');
+  it('DBから取得した結果をそのまま返す', async () => {
+    const result = [{ equipmentModel: 'ModelA' }];
+    vi.mocked(selectEquipmentModelRows).mockResolvedValue(result);
 
-    await expect(listEquipmentModels(params)).resolves.toEqual([
-      { equipmentModel: 'ModelA' },
-    ]);
-    expect(selectEquipmentModelRowsMock).toHaveBeenCalledWith(params);
+    await expect(listEquipmentModels(baseParams)).resolves.toEqual(result);
+    expect(selectEquipmentModelRows).toHaveBeenCalledWith(baseParams);
+  });
+
+  it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
+    vi.mocked(selectEquipmentModelRows).mockRejectedValue(
+      new Error('DB接続エラー'),
+    );
+
+    await expect(listEquipmentModels(baseParams)).rejects.toThrow(
+      'DB接続エラー',
+    );
   });
 });

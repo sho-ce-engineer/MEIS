@@ -1,23 +1,28 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { insertEquipmentRow } from './drizzle-repository';
+import { addEquipment } from './usecase';
 
-const insertEquipmentRowMock = vi.fn();
+vi.mock('./drizzle-repository');
 
-vi.mock('./drizzle-repository', () => ({
-  insertEquipmentRow: (...args: unknown[]) => insertEquipmentRowMock(...args),
-}));
+const baseParams = {
+  equipmentId: 'EQ001',
+  equipmentName: '人工呼吸器A',
+  facilityCode: 'FAC001',
+};
 
 describe('addEquipment', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
   it('受け取った値をそのままrepositoryに渡す', async () => {
-    insertEquipmentRowMock.mockResolvedValue(undefined);
-    const params = {
-      equipmentId: 'EQ001',
-      equipmentName: '人工呼吸器A',
-      facilityCode: 'FAC001',
-    };
+    await addEquipment(baseParams);
+    expect(insertEquipmentRow).toHaveBeenCalledWith(baseParams);
+  });
 
-    const { addEquipment } = await import('./usecase');
+  it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
+    vi.mocked(insertEquipmentRow).mockRejectedValue(new Error('DB接続エラー'));
 
-    await addEquipment(params);
-    expect(insertEquipmentRowMock).toHaveBeenCalledWith(params);
+    await expect(addEquipment(baseParams)).rejects.toThrow('DB接続エラー');
   });
 });
