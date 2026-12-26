@@ -4,51 +4,45 @@ import type { Variables } from '~/server/v2/auth/middleware';
 
 const listInspectionTypesMock = vi.fn();
 const deleteInspectionItemMock = vi.fn();
-const saveSortedInspectionItemsMock = vi.fn();
+const reorderInspectionItemsMock = vi.fn();
 const listInspectionItemDetailsMock = vi.fn();
 const listInspectionItemsMock = vi.fn();
 const addInspectionItemMock = vi.fn();
 const copyInspectionItemsMock = vi.fn();
 const updateInspectionItemMock = vi.fn();
 
-vi.mock('~/server/v2/inspection/items/list-inspection-types/service', () => ({
+vi.mock('~/server/v2/features/inspection/items/list-types/usecase', () => ({
   listInspectionTypes: (...args: unknown[]) => listInspectionTypesMock(...args),
 }));
 
-vi.mock('~/server/v2/inspection/items/add-inspection-item/service', () => ({
+vi.mock('~/server/v2/features/inspection/items/add/usecase', () => ({
   addInspectionItem: (...args: unknown[]) => addInspectionItemMock(...args),
 }));
 
-vi.mock('~/server/v2/inspection/items/delete-inspection-item/service', () => ({
+vi.mock('~/server/v2/features/inspection/items/delete/usecase', () => ({
   deleteInspectionItem: (...args: unknown[]) =>
     deleteInspectionItemMock(...args),
 }));
 
-vi.mock(
-  '~/server/v2/inspection/items/save-sorted-inspection-items/service',
-  () => ({
-    saveSortedInspectionItems: (...args: unknown[]) =>
-      saveSortedInspectionItemsMock(...args),
-  }),
-);
+vi.mock('~/server/v2/features/inspection/items/reorder/usecase', () => ({
+  reorderInspectionItems: (...args: unknown[]) =>
+    reorderInspectionItemsMock(...args),
+}));
 
-vi.mock(
-  '~/server/v2/inspection/items/list-inspection-item-details/service',
-  () => ({
-    listInspectionItemDetails: (...args: unknown[]) =>
-      listInspectionItemDetailsMock(...args),
-  }),
-);
+vi.mock('~/server/v2/features/inspection/items/list-details/usecase', () => ({
+  listInspectionItemDetails: (...args: unknown[]) =>
+    listInspectionItemDetailsMock(...args),
+}));
 
-vi.mock('~/server/v2/inspection/items/list-inspection-items/service', () => ({
+vi.mock('~/server/v2/features/inspection/items/list/usecase', () => ({
   listInspectionItems: (...args: unknown[]) => listInspectionItemsMock(...args),
 }));
 
-vi.mock('~/server/v2/inspection/items/copy-inspection-items/service', () => ({
+vi.mock('~/server/v2/features/inspection/items/copy/usecase', () => ({
   copyInspectionItems: (...args: unknown[]) => copyInspectionItemsMock(...args),
 }));
 
-vi.mock('~/server/v2/inspection/items/update-inspection-item/service', () => ({
+vi.mock('~/server/v2/features/inspection/items/update/usecase', () => ({
   updateInspectionItem: (...args: unknown[]) =>
     updateInspectionItemMock(...args),
 }));
@@ -230,7 +224,7 @@ describe('inspection/items router: PUT /sorted', () => {
 
   beforeEach(() => {
     vi.resetModules();
-    saveSortedInspectionItemsMock.mockReset();
+    reorderInspectionItemsMock.mockReset();
   });
 
   afterEach(() => {
@@ -238,7 +232,7 @@ describe('inspection/items router: PUT /sorted', () => {
   });
 
   it('認証済み・バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    saveSortedInspectionItemsMock.mockResolvedValue(undefined);
+    reorderInspectionItemsMock.mockResolvedValue(undefined);
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/items/sorted', {
@@ -248,14 +242,14 @@ describe('inspection/items router: PUT /sorted', () => {
     });
 
     expect(res.status).toBe(204);
-    expect(saveSortedInspectionItemsMock).toHaveBeenCalledWith({
+    expect(reorderInspectionItemsMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
       updatedItems: validBody.updatedItems,
     });
   });
 
   it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    saveSortedInspectionItemsMock.mockRejectedValue(new Error('DB接続エラー'));
+    reorderInspectionItemsMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/items/sorted', {
@@ -284,7 +278,7 @@ describe('inspection/items router: PUT /sorted', () => {
     });
 
     expect(res.status).toBe(401);
-    expect(saveSortedInspectionItemsMock).not.toHaveBeenCalled();
+    expect(reorderInspectionItemsMock).not.toHaveBeenCalled();
   });
 
   it('inspection_item_idが空文字の場合、400になる（zValidatorの配線確認）', async () => {
@@ -298,7 +292,7 @@ describe('inspection/items router: PUT /sorted', () => {
     });
 
     expect(res.status).toBe(400);
-    expect(saveSortedInspectionItemsMock).not.toHaveBeenCalled();
+    expect(reorderInspectionItemsMock).not.toHaveBeenCalled();
   });
 });
 

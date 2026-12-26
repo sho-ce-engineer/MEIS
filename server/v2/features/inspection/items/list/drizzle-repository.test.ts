@@ -3,39 +3,42 @@ import { describe, expect, it, vi } from 'vitest';
 const selectMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     select: (...args: unknown[]) => selectMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
   facilityCode: 'FAC001',
-  inspectionItemIds: ['ITEM-001', 'ITEM-002'],
+  equipmentModel: 'CT200',
+  inspectionType: '日常点検',
 };
 
-describe('listInspectionItemDetails', () => {
+describe('selectInspectionItemRows', () => {
   it('DBから取得した行をそのまま返す', async () => {
-    const whereMock = vi
+    const orderByMock = vi
       .fn()
       .mockResolvedValue([{ inspectionItemId: 'ITEM-001' }]);
+    const whereMock = vi.fn().mockReturnValue({ orderBy: orderByMock });
     const fromMock = vi.fn().mockReturnValue({ where: whereMock });
     selectMock.mockReturnValue({ from: fromMock });
 
-    const { listInspectionItemDetails } = await import('./service');
+    const { selectInspectionItemRows } = await import('./drizzle-repository');
 
-    await expect(listInspectionItemDetails(baseParams)).resolves.toEqual([
+    await expect(selectInspectionItemRows(baseParams)).resolves.toEqual([
       { inspectionItemId: 'ITEM-001' },
     ]);
   });
 
   it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
-    const whereMock = vi.fn().mockRejectedValue(new Error('DB接続エラー'));
+    const orderByMock = vi.fn().mockRejectedValue(new Error('DB接続エラー'));
+    const whereMock = vi.fn().mockReturnValue({ orderBy: orderByMock });
     const fromMock = vi.fn().mockReturnValue({ where: whereMock });
     selectMock.mockReturnValue({ from: fromMock });
 
-    const { listInspectionItemDetails } = await import('./service');
+    const { selectInspectionItemRows } = await import('./drizzle-repository');
 
-    await expect(listInspectionItemDetails(baseParams)).rejects.toThrow(
+    await expect(selectInspectionItemRows(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
   });

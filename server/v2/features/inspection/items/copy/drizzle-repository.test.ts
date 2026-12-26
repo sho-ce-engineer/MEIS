@@ -6,9 +6,9 @@ const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     transaction: (...args: unknown[]) => transactionMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -21,7 +21,7 @@ const baseParams = {
   targetInspectionType: '日常点検',
 };
 
-describe('copyInspectionItems', () => {
+describe('copyInspectionItemRows', () => {
   it('コピー元の各行を新しいinspection_item_idでINSERTする', async () => {
     const whereMock = vi.fn().mockResolvedValue([
       {
@@ -61,8 +61,8 @@ describe('copyInspectionItems', () => {
       },
     );
 
-    const { copyInspectionItems } = await import('./service');
-    await copyInspectionItems(baseParams);
+    const { copyInspectionItemRows } = await import('./drizzle-repository');
+    await copyInspectionItemRows(baseParams);
 
     expect(insertMock).toHaveBeenCalledTimes(2);
     expect(insertValuesMock).toHaveBeenNthCalledWith(
@@ -90,9 +90,9 @@ describe('copyInspectionItems', () => {
   it('トランザクションが失敗した場合、エラーをそのまま伝播する', async () => {
     transactionMock.mockRejectedValue(new Error('DB接続エラー'));
 
-    const { copyInspectionItems } = await import('./service');
+    const { copyInspectionItemRows } = await import('./drizzle-repository');
 
-    await expect(copyInspectionItems(baseParams)).rejects.toThrow(
+    await expect(copyInspectionItemRows(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
   });

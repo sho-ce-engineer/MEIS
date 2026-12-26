@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const deleteMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     delete: (...args: unknown[]) => deleteMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -13,23 +13,23 @@ const baseParams = {
   inspectionItemId: 'FAC001InspItemId20260914000000R123456',
 };
 
-describe('deleteInspectionItem', () => {
+describe('deleteInspectionItemRow', () => {
   it('DB正常応答の場合、エラーを投げない', async () => {
     const whereMock = vi.fn().mockResolvedValue(undefined);
     deleteMock.mockReturnValue({ where: whereMock });
 
-    const { deleteInspectionItem } = await import('./service');
+    const { deleteInspectionItemRow } = await import('./drizzle-repository');
 
-    await expect(deleteInspectionItem(baseParams)).resolves.toBeUndefined();
+    await expect(deleteInspectionItemRow(baseParams)).resolves.toBeUndefined();
   });
 
   it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
     const whereMock = vi.fn().mockRejectedValue(new Error('DB接続エラー'));
     deleteMock.mockReturnValue({ where: whereMock });
 
-    const { deleteInspectionItem } = await import('./service');
+    const { deleteInspectionItemRow } = await import('./drizzle-repository');
 
-    await expect(deleteInspectionItem(baseParams)).rejects.toThrow(
+    await expect(deleteInspectionItemRow(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
   });

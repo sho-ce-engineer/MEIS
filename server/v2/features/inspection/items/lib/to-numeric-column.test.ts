@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toNumericColumn } from './toNumericColumn';
+import { toNumericColumn } from './to-numeric-column';
 
 describe('toNumericColumn', () => {
   it('数値の場合、文字列に変換する', () => {

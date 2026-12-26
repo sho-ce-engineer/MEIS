@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const transactionMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     transaction: (...args: unknown[]) => transactionMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -19,7 +19,7 @@ const baseParams = {
   },
 };
 
-describe('saveSortedInspectionItems', () => {
+describe('updateInspectionItemRows', () => {
   it('各アイテムに配列インデックス+1のsort_numberでUPDATEを発行する', async () => {
     const whereMock = vi.fn().mockResolvedValue(undefined);
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
@@ -31,8 +31,8 @@ describe('saveSortedInspectionItems', () => {
       },
     );
 
-    const { saveSortedInspectionItems } = await import('./service');
-    await saveSortedInspectionItems(baseParams);
+    const { updateInspectionItemRows } = await import('./drizzle-repository');
+    await updateInspectionItemRows(baseParams);
 
     expect(updateMock).toHaveBeenCalledTimes(3);
     expect(setMock).toHaveBeenNthCalledWith(1, { inspectionSortNumber: 1 });
@@ -43,9 +43,9 @@ describe('saveSortedInspectionItems', () => {
   it('トランザクションが失敗した場合、エラーをそのまま伝播する', async () => {
     transactionMock.mockRejectedValue(new Error('DB接続エラー'));
 
-    const { saveSortedInspectionItems } = await import('./service');
+    const { updateInspectionItemRows } = await import('./drizzle-repository');
 
-    await expect(saveSortedInspectionItems(baseParams)).rejects.toThrow(
+    await expect(updateInspectionItemRows(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
   });

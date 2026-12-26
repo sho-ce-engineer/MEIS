@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const updateMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     update: (...args: unknown[]) => updateMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -18,7 +18,7 @@ const baseParams = {
   inspectionSortNumber: 1,
 };
 
-describe('updateInspectionItem', () => {
+describe('updateInspectionItemRow', () => {
   it('DB正常応答の場合、更新後の行を返す', async () => {
     const returningMock = vi
       .fn()
@@ -29,9 +29,9 @@ describe('updateInspectionItem', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateInspectionItem } = await import('./service');
+    const { updateInspectionItemRow } = await import('./drizzle-repository');
 
-    await expect(updateInspectionItem(baseParams)).resolves.toEqual({
+    await expect(updateInspectionItemRow(baseParams)).resolves.toEqual({
       inspectionItemId: 'ITEM-001',
       inspectionSortNumber: 1,
     });
@@ -45,8 +45,8 @@ describe('updateInspectionItem', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateInspectionItem } = await import('./service');
-    await updateInspectionItem({
+    const { updateInspectionItemRow } = await import('./drizzle-repository');
+    await updateInspectionItemRow({
       ...baseParams,
       min: 0,
       max: '100',
@@ -70,9 +70,9 @@ describe('updateInspectionItem', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateInspectionItem } = await import('./service');
+    const { updateInspectionItemRow } = await import('./drizzle-repository');
 
-    await expect(updateInspectionItem(baseParams)).resolves.toBeUndefined();
+    await expect(updateInspectionItemRow(baseParams)).resolves.toBeUndefined();
   });
 
   it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
@@ -81,9 +81,9 @@ describe('updateInspectionItem', () => {
     const setMock = vi.fn().mockReturnValue({ where: whereMock });
     updateMock.mockReturnValue({ set: setMock });
 
-    const { updateInspectionItem } = await import('./service');
+    const { updateInspectionItemRow } = await import('./drizzle-repository');
 
-    await expect(updateInspectionItem(baseParams)).rejects.toThrow(
+    await expect(updateInspectionItemRow(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
   });

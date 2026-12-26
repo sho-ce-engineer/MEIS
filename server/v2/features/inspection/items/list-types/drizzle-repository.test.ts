@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const selectDistinctMock = vi.fn();
 
 vi.mock('~/server/db', () => ({
-  db: {
+  getDb: () => ({
     selectDistinct: (...args: unknown[]) => selectDistinctMock(...args),
-  },
+  }),
 }));
 
 const baseParams = {
@@ -13,7 +13,7 @@ const baseParams = {
   equipmentModel: 'CT200',
 };
 
-describe('listInspectionTypes', () => {
+describe('selectInspectionTypeRows', () => {
   it('DBから取得した行をそのまま返す', async () => {
     const whereMock = vi
       .fn()
@@ -21,9 +21,9 @@ describe('listInspectionTypes', () => {
     const fromMock = vi.fn().mockReturnValue({ where: whereMock });
     selectDistinctMock.mockReturnValue({ from: fromMock });
 
-    const { listInspectionTypes } = await import('./service');
+    const { selectInspectionTypeRows } = await import('./drizzle-repository');
 
-    await expect(listInspectionTypes(baseParams)).resolves.toEqual([
+    await expect(selectInspectionTypeRows(baseParams)).resolves.toEqual([
       { inspectionType: '日常点検' },
     ]);
   });
@@ -33,9 +33,9 @@ describe('listInspectionTypes', () => {
     const fromMock = vi.fn().mockReturnValue({ where: whereMock });
     selectDistinctMock.mockReturnValue({ from: fromMock });
 
-    const { listInspectionTypes } = await import('./service');
+    const { selectInspectionTypeRows } = await import('./drizzle-repository');
 
-    await expect(listInspectionTypes(baseParams)).rejects.toThrow(
+    await expect(selectInspectionTypeRows(baseParams)).rejects.toThrow(
       'DB接続エラー',
     );
   });
