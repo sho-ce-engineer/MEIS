@@ -1,7 +1,7 @@
+import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import * as schema from '~/server/db/schema';
-import type { Api } from './startApi';
 
-type Db = Api['db'];
+type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 export const addFacility = async (db: Db, facilityCode: string) => {
   await db
