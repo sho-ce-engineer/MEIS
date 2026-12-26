@@ -153,6 +153,9 @@ describe('点検結果の保存と履歴', () => {
     const { items, total } = await listHistory();
     expect(total).toBe(1);
     expect(items).toMatchObject([{ equipmentName: '輸液ポンプ' }]);
+    expect(
+      await listHistory({ filterCriteria: { equipmentName: '別の施設' } }),
+    ).toEqual({ items: [], total: 0 });
   });
 
   it.each([
