@@ -102,6 +102,22 @@ describe('招待からの登録', () => {
     expect((await signup({ inviteCode: 'invite-1' })).status).toBe(404);
   });
 
+  it.each([
+    'general',
+    'admin',
+  ])('%sを選んで招待すると、届いたメールの招待コードからその権限で登録される', async (userRole) => {
+    const invitation = await request('POST', '/settings/invitations', {
+      as: 'adminA',
+      body: { email: 'new@example.com', userRole },
+    });
+
+    expect(invitation.status).toBe(204);
+    expect(mails.map(({ to }) => to)).toEqual([['new@example.com']]);
+    const inviteCode = mails[0]?.text.match(/invite=(\w+)/)?.[1];
+    expect((await signup({ inviteCode })).status).toBe(200);
+    expect(await findUser()).toMatchObject({ facilityCode: 'A', userRole });
+  });
+
   it('期限切れの招待と、招待と違うメールアドレスでは登録できない', async () => {
     await addInvitation({ expiresAt: '2026-01-01T00:00:00Z' });
     await addInvitation({ inviteCode: 'invite-2', email: 'else@example.com' });
