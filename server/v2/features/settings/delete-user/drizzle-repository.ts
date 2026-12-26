@@ -1,21 +1,21 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import {
   inspectionResults,
   userNotifications,
   users,
 } from '~/server/db/schema';
 
-export interface DeleteUserParams {
+export interface DeleteUserRowParams {
   facilityCode: string;
   targetUserId: string;
 }
 
-export const deleteUser = async ({
+export const deleteUserRow = async ({
   facilityCode,
   targetUserId,
-}: DeleteUserParams) => {
-  return await db.transaction(async (tx) => {
+}: DeleteUserRowParams) => {
+  return await getDb().transaction(async (tx) => {
     const [account] = await tx
       .select({ targetUserId: users.userId })
       .from(users)
