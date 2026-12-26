@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '~/server/db';
 import { users } from '~/server/db/schema';
