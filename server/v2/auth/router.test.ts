@@ -7,26 +7,19 @@ process.env.FRONTEND_URL ??= 'http://localhost:3000';
 const verifyRecaptchaMock = vi.fn();
 const getUserByEmailMock = vi.fn();
 const getInvitationMock = vi.fn();
-const addFacilityMock = vi.fn();
-const addUserMock = vi.fn();
-const updateInvitationAsUsedMock = vi.fn();
+const addUserWithFacilityMock = vi.fn();
+const addInvitedUserMock = vi.fn();
 const sendMailMock = vi.fn();
 
 vi.mock('~/server/v2/auth/lib/verifyRecaptcha', () => ({
   verifyRecaptcha: (...args: unknown[]) => verifyRecaptchaMock(...args),
 }));
 
-vi.mock('~/server/v2/auth/lib/generateUserId', () => ({
-  generateUserId: (facilityCode: string) => `${facilityCode}20260101090000`,
-}));
-
 vi.mock('~/server/v2/auth/add-user/service', () => ({
   getUserByEmail: (...args: unknown[]) => getUserByEmailMock(...args),
   getInvitation: (...args: unknown[]) => getInvitationMock(...args),
-  addFacility: (...args: unknown[]) => addFacilityMock(...args),
-  addUser: (...args: unknown[]) => addUserMock(...args),
-  updateInvitationAsUsed: (...args: unknown[]) =>
-    updateInvitationAsUsedMock(...args),
+  addUserWithFacility: (...args: unknown[]) => addUserWithFacilityMock(...args),
+  addInvitedUser: (...args: unknown[]) => addInvitedUserMock(...args),
 }));
 
 vi.mock('~/server/mail/send-mail', () => ({
@@ -64,7 +57,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
   };
 
   const createdUser = (facilityCode: string, userRole: string) => ({
-    userId: `${facilityCode}20260101090000`,
+    userId: 'user-1',
     userEmail: 'new@test.com',
     userName: '山田太郎',
     facilityCode,
@@ -82,13 +75,10 @@ describe('auth router: POST /accounts（新規登録）', () => {
   beforeEach(() => {
     getUserByEmailMock.mockReset();
     getInvitationMock.mockReset();
-    addFacilityMock.mockReset();
-    addUserMock.mockReset();
-    updateInvitationAsUsedMock.mockReset();
+    addUserWithFacilityMock.mockReset();
+    addInvitedUserMock.mockReset();
     sendMailMock.mockReset();
     getUserByEmailMock.mockResolvedValue(undefined);
-    addFacilityMock.mockResolvedValue(undefined);
-    updateInvitationAsUsedMock.mockResolvedValue(undefined);
     sendMailMock.mockResolvedValue(undefined);
   });
 
@@ -96,7 +86,9 @@ describe('auth router: POST /accounts（新規登録）', () => {
     const body = { ...baseBody, facilityName: 'てすと' };
 
     it('施設を作成し、adminとして登録して200で登録結果を返す。登録者と管理者の2通のメールを送る', async () => {
-      addUserMock.mockResolvedValue(createdUser('facilitytesuto', 'admin'));
+      addUserWithFacilityMock.mockResolvedValue(
+        createdUser('facility-1', 'admin'),
+      );
 
       const app = await buildApp();
       const res = await postJson(app, '/accounts', body);
@@ -106,28 +98,22 @@ describe('auth router: POST /accounts（新規登録）', () => {
         data: {
           message: 'アカウントが作成されました',
           user: {
-            userId: 'facilitytesuto20260101090000',
+            userId: 'user-1',
             email: 'new@test.com',
             name: '山田太郎',
-            facilityCode: 'facilitytesuto',
+            facilityCode: 'facility-1',
             role: 'admin',
           },
         },
       });
-      expect(addFacilityMock).toHaveBeenCalledWith({
-        facilityCode: 'facilitytesuto',
-        facilityName: 'てすと',
-      });
-      expect(addUserMock).toHaveBeenCalledWith({
-        userId: 'facilitytesuto20260101090000',
+      expect(addUserWithFacilityMock).toHaveBeenCalledWith({
         userEmail: 'new@test.com',
         password: 'password',
         userName: '山田太郎',
-        facilityCode: 'facilitytesuto',
-        userRole: 'admin',
+        facilityName: 'てすと',
       });
       expect(getInvitationMock).not.toHaveBeenCalled();
-      expect(updateInvitationAsUsedMock).not.toHaveBeenCalled();
+      expect(addInvitedUserMock).not.toHaveBeenCalled();
       expect(sendMailMock).toHaveBeenCalledTimes(2);
       expect(sendMailMock).toHaveBeenNthCalledWith(
         1,
@@ -150,27 +136,16 @@ describe('auth router: POST /accounts（新規登録）', () => {
       const res = await postJson(app, '/accounts', baseBody);
 
       expect(res.status).toBe(400);
-      expect(addFacilityMock).not.toHaveBeenCalled();
-      expect(addUserMock).not.toHaveBeenCalled();
-    });
-
-    it('施設の作成でDBエラーの場合、500になりユーザーは登録しない', async () => {
-      addFacilityMock.mockRejectedValue(new Error('DB接続エラー'));
-
-      const app = await buildApp();
-      const res = await postJson(app, '/accounts', body);
-
-      expect(res.status).toBe(500);
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addUserWithFacilityMock).not.toHaveBeenCalled();
     });
   });
 
   describe('招待コードあり', () => {
     const body = { ...baseBody, inviteCode: 'invite-code-1' };
 
-    it('招待の施設・ロールで登録し、招待コードを使用済みにして200を返す。施設は作成しない', async () => {
+    it('招待の施設・ロールで登録して200を返す。施設は作成しない', async () => {
       getInvitationMock.mockResolvedValue(validInvitation);
-      addUserMock.mockResolvedValue(createdUser('FAC001', 'general'));
+      addInvitedUserMock.mockResolvedValue(createdUser('FAC001', 'general'));
 
       const app = await buildApp();
       const res = await postJson(app, '/accounts', body);
@@ -179,17 +154,15 @@ describe('auth router: POST /accounts（新規登録）', () => {
       expect(getInvitationMock).toHaveBeenCalledWith({
         inviteCode: 'invite-code-1',
       });
-      expect(addUserMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'FAC00120260101090000',
-          facilityCode: 'FAC001',
-          userRole: 'general',
-        }),
-      );
-      expect(updateInvitationAsUsedMock).toHaveBeenCalledWith({
+      expect(addInvitedUserMock).toHaveBeenCalledWith({
+        userEmail: 'new@test.com',
+        password: 'password',
+        userName: '山田太郎',
+        facilityCode: 'FAC001',
+        userRole: 'general',
         inviteCode: 'invite-code-1',
       });
-      expect(addFacilityMock).not.toHaveBeenCalled();
+      expect(addUserWithFacilityMock).not.toHaveBeenCalled();
       expect(sendMailMock).toHaveBeenNthCalledWith(
         2,
         process.env.EMAIL_SERVICE_OWNER,
@@ -206,7 +179,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
       const res = await postJson(app, '/accounts', body);
 
       expect(res.status).toBe(404);
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addInvitedUserMock).not.toHaveBeenCalled();
     });
 
     it('招待の有効期限が切れている場合、400になり登録しない', async () => {
@@ -219,7 +192,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
       const res = await postJson(app, '/accounts', body);
 
       expect(res.status).toBe(400);
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addInvitedUserMock).not.toHaveBeenCalled();
     });
 
     it('招待の有効期限がnullの場合、期限切れとして400になる', async () => {
@@ -232,7 +205,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
       const res = await postJson(app, '/accounts', body);
 
       expect(res.status).toBe(400);
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addInvitedUserMock).not.toHaveBeenCalled();
     });
 
     it('招待先のメールアドレスと一致しない場合、400になり登録しない', async () => {
@@ -245,13 +218,12 @@ describe('auth router: POST /accounts（新規登録）', () => {
       const res = await postJson(app, '/accounts', body);
 
       expect(res.status).toBe(400);
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addInvitedUserMock).not.toHaveBeenCalled();
     });
 
-    it('招待コードの使用済み更新でDBエラーの場合、500になる', async () => {
+    it('登録でDBエラーの場合、500になりメールは送らない', async () => {
       getInvitationMock.mockResolvedValue(validInvitation);
-      addUserMock.mockResolvedValue(createdUser('FAC001', 'general'));
-      updateInvitationAsUsedMock.mockRejectedValue(new Error('DB接続エラー'));
+      addInvitedUserMock.mockRejectedValue(new Error('DB接続エラー'));
 
       const app = await buildApp();
       const res = await postJson(app, '/accounts', body);
@@ -271,7 +243,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
       const res = await postJson(app, '/accounts', body);
 
       expect(res.status).toBe(400);
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addUserWithFacilityMock).not.toHaveBeenCalled();
     });
 
     it('reCAPTCHAの検証に失敗した場合、400になりDBは参照しない', async () => {
@@ -295,17 +267,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
     });
 
     it('ユーザーの登録でDBエラーの場合、500になりメールは送らない', async () => {
-      addUserMock.mockRejectedValue(new Error('DB接続エラー'));
-
-      const app = await buildApp();
-      const res = await postJson(app, '/accounts', body);
-
-      expect(res.status).toBe(500);
-      expect(sendMailMock).not.toHaveBeenCalled();
-    });
-
-    it('ユーザーの登録結果が返らない場合、500になりメールは送らない', async () => {
-      addUserMock.mockResolvedValue(undefined);
+      addUserWithFacilityMock.mockRejectedValue(new Error('DB接続エラー'));
 
       const app = await buildApp();
       const res = await postJson(app, '/accounts', body);
@@ -315,7 +277,9 @@ describe('auth router: POST /accounts（新規登録）', () => {
     });
 
     it('メール送信に失敗しても、v1と同じく登録は成功として200を返す', async () => {
-      addUserMock.mockResolvedValue(createdUser('facilitytesuto', 'admin'));
+      addUserWithFacilityMock.mockResolvedValue(
+        createdUser('facility-1', 'admin'),
+      );
       sendMailMock.mockRejectedValue(new Error('メール送信エラー'));
 
       const app = await buildApp();
@@ -339,7 +303,7 @@ describe('auth router: POST /accounts（新規登録）', () => {
 
       expect(res.status).toBe(400);
       expect(verifyRecaptchaMock).not.toHaveBeenCalled();
-      expect(addUserMock).not.toHaveBeenCalled();
+      expect(addUserWithFacilityMock).not.toHaveBeenCalled();
     });
   });
 });
