@@ -30,12 +30,17 @@ vi.mock(
   }),
 );
 
-async function buildAppWithFacilityCode(facilityCode: string) {
+async function buildAppWithFacilityCode(
+  facilityCode: string,
+  userRole = 'general',
+) {
   const { default: resultsRouter } = await import('./router');
 
   const app = new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
       c.set('facilityCode', facilityCode);
+      c.set('userId', 'USER-001');
+      c.set('userRole', userRole);
       await next();
     })
     .route('/results', resultsRouter);
@@ -132,7 +137,7 @@ describe('inspection/results router: DELETE /', () => {
   });
 
   it('認証済み・バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    deleteInspectionResultsMock.mockResolvedValue(undefined);
+    deleteInspectionResultsMock.mockResolvedValue('deleted');
 
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request('/results', {
@@ -144,8 +149,41 @@ describe('inspection/results router: DELETE /', () => {
     expect(res.status).toBe(204);
     expect(deleteInspectionResultsMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
+      userId: 'USER-001',
+      isAdmin: false,
       resultIds: validBody.resultIds,
     });
+  });
+
+  it('管理者の場合、管理者として削除を試みる', async () => {
+    deleteInspectionResultsMock.mockResolvedValue('deleted');
+
+    const app = await buildAppWithFacilityCode('FAC001', 'admin');
+    await app.request('/results', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(validBody),
+    });
+
+    expect(deleteInspectionResultsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ isAdmin: true }),
+    );
+  });
+
+  it.each([
+    ['forbidden', 403],
+    ['expired', 400],
+  ])('削除できない理由が%sの場合、%iになる', async (outcome, status) => {
+    deleteInspectionResultsMock.mockResolvedValue(outcome);
+
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request('/results', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(validBody),
+    });
+
+    expect(res.status).toBe(status);
   });
 
   it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
@@ -199,7 +237,6 @@ describe('inspection/results router: POST /', () => {
     results: [
       {
         resultId: 'RESULT-001',
-        userId: 'USER-001',
         inspectionItemId: 'ITEM-001',
         equipmentId: 'EQ-001',
         equipmentSerialNumber: 'SN-001',
@@ -232,10 +269,10 @@ describe('inspection/results router: POST /', () => {
     expect(res.status).toBe(204);
     expect(saveInspectionResultsMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
+      userId: 'USER-001',
       results: [
         {
           resultId: 'RESULT-001',
-          userId: 'USER-001',
           inspectionItemId: 'ITEM-001',
           equipmentId: 'EQ-001',
           equipmentSerialNumber: 'SN-001',
