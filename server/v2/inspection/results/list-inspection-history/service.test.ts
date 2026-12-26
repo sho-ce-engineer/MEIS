@@ -121,6 +121,46 @@ describe('listInspectionHistory', () => {
     });
   });
 
+  it('一覧と件数のどちらのクエリも、機器台帳とのJOINの条件に製造番号を含めない', async () => {
+    const listChain = createListChainMock([]);
+    const totalChain = createTotalChainMock('0');
+    selectMock.mockReturnValueOnce(listChain).mockReturnValueOnce(totalChain);
+
+    const { listInspectionHistory } = await import('./service');
+    await listInspectionHistory(baseParams);
+
+    for (const chain of [listChain, totalChain]) {
+      const joinSql = findJoinConditionSql(chain.innerJoin, equipmentLedger);
+      expect(joinSql).toContain(
+        '"inspection_results"."equipment_id" = "equipment_ledger"."equipment_id"',
+      );
+      expect(joinSql).not.toContain('equipment_serial_number');
+    }
+  });
+
+  it('製造番号の絞り込みは、一覧と件数のどちらのクエリも、点検結果に残した製造番号を対象にする', async () => {
+    const listChain = createListChainMock([]);
+    const totalChain = createTotalChainMock('0');
+    selectMock.mockReturnValueOnce(listChain).mockReturnValueOnce(totalChain);
+
+    const { listInspectionHistory } = await import('./service');
+    await listInspectionHistory({
+      ...baseParams,
+      filterCriteria: { equipmentSerialNumber: 'SN001' },
+    });
+
+    for (const chain of [listChain, totalChain]) {
+      const { sql, params } = dialect.sqlToQuery(
+        chain.where.mock.calls[0]?.[0] as SQL,
+      );
+      expect(sql).toContain(
+        '"inspection_results"."equipment_serial_number" ilike',
+      );
+      expect(sql).not.toContain('"equipment_ledger"."equipment_serial_number"');
+      expect(params).toContain('%SN001%');
+    }
+  });
+
   it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
     const chain = createListChainMock([]);
     chain.offset = vi.fn().mockRejectedValue(new Error('DB接続エラー'));
