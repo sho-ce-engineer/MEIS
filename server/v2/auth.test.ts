@@ -5,13 +5,20 @@ import type { Variables } from '~/server/v2/auth';
 
 const TEST_SECRET = 'test-secret-key';
 
-vi.mock('~/server/config/db', () => ({
-  default: {
-    query: vi.fn(),
-  },
+vi.mock('~/server/v2/auth/get-session/service', () => ({
+  getSessionUser: vi.fn(),
 }));
 
 vi.mock('~/server/db', () => ({ db: {} }));
+
+const sessionUser = {
+  userId: 'user-1',
+  userEmail: 'test@example.com',
+  userName: '山田太郎',
+  userRole: 'general',
+  facilityCode: 'FAC-001',
+  facilityName: 'テスト病院',
+};
 
 describe('SECRET_KEY未設定時', () => {
   const originalSecretKey = process.env.SECRET_KEY;
@@ -35,12 +42,26 @@ describe('authMiddleware', () => {
     vi.resetModules();
   });
 
+  async function mockSessionUser() {
+    const { getSessionUser } = await import(
+      '~/server/v2/auth/get-session/service'
+    );
+    return vi.mocked(getSessionUser).mockReset().mockResolvedValue(sessionUser);
+  }
+
   async function buildApp() {
     const { authMiddleware } = await import('~/server/v2/auth');
     const { errorHandler } = await import('~/server/v2/lib/errorHandler');
     return new Hono<{ Variables: Variables }>()
       .use('*', authMiddleware)
-      .get('/', (c) => c.json({ userId: c.get('userId') }))
+      .get('/', (c) =>
+        c.json({
+          userId: c.get('userId'),
+          facilityCode: c.get('facilityCode'),
+          facilityName: c.get('facilityName'),
+          userRole: c.get('userRole'),
+        }),
+      )
       .onError(errorHandler);
   }
 
@@ -118,7 +139,8 @@ describe('authMiddleware', () => {
     expect(res.status).toBe(401);
   });
 
-  it('有効なトークンなら通過し、userIdがセットされる', async () => {
+  it('有効なトークンなら通過し、1回の問い合わせでユーザー・施設・権限がセットされる', async () => {
+    const getSessionUser = await mockSessionUser();
     const app = await buildApp();
     const validToken = await createToken({ sub: 'user-1', userId: 'user-1' });
 
@@ -127,10 +149,47 @@ describe('authMiddleware', () => {
     });
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ userId: 'user-1' });
+    expect(await res.json()).toEqual({
+      userId: 'user-1',
+      facilityCode: 'FAC-001',
+      facilityName: 'テスト病院',
+      userRole: 'general',
+    });
+    expect(getSessionUser).toHaveBeenCalledExactlyOnceWith({
+      userId: 'user-1',
+    });
+  });
+
+  it('有効なトークンでもユーザーが見つからない場合、401になる', async () => {
+    (await mockSessionUser()).mockResolvedValue(undefined as never);
+    const app = await buildApp();
+    const validToken = await createToken({ sub: 'user-1', userId: 'user-1' });
+
+    const res = await app.request('/', {
+      headers: { Cookie: `auth.token=${validToken}` },
+    });
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ message: 'ログインが必要です。' });
+  });
+
+  it('ユーザーの問い合わせに失敗した場合、500になる', async () => {
+    (await mockSessionUser()).mockRejectedValue(new Error('DB接続エラー'));
+    const app = await buildApp();
+    const validToken = await createToken({ sub: 'user-1', userId: 'user-1' });
+
+    const res = await app.request('/', {
+      headers: { Cookie: `auth.token=${validToken}` },
+    });
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      message: 'サーバーエラーが発生しました。',
+    });
   });
 
   it('認証を通過した後のハンドラーのエラーは、メッセージを書き換えない', async () => {
+    await mockSessionUser();
     const { authMiddleware } = await import('~/server/v2/auth');
     const { errorHandler } = await import('~/server/v2/lib/errorHandler');
     const { HTTPException } = await import('hono/http-exception');
@@ -151,162 +210,34 @@ describe('authMiddleware', () => {
   });
 });
 
-describe('facilityMiddleware', () => {
+describe('requireAdmin', () => {
   beforeEach(() => {
     process.env.SECRET_KEY = TEST_SECRET;
     vi.resetModules();
   });
 
-  async function buildAppWithUserId(userId: string) {
-    const { facilityMiddleware } = await import('~/server/v2/auth');
-    const nextSpy = vi.fn(async () => {});
-
-    const app = new Hono<{ Variables: Variables }>()
+  async function requestAs(userRole: string) {
+    const { requireAdmin } = await import('~/server/v2/auth');
+    const { errorHandler } = await import('~/server/v2/lib/errorHandler');
+    return new Hono<{ Variables: Variables }>()
       .use('*', async (c, next) => {
-        c.set('userId', userId);
+        c.set('userRole', userRole);
         await next();
       })
-      .use('*', async (c, next) => {
-        await facilityMiddleware(c, async () => {
-          await nextSpy();
-          await next();
-        });
-      })
-      .get('/', (c) =>
-        c.json({
-          facilityCode: c.get('facilityCode'),
-          facilityName: c.get('facilityName'),
-        }),
-      );
-
-    return { app, nextSpy };
+      .use('*', requireAdmin)
+      .get('/', (c) => c.body(null, 204))
+      .onError(errorHandler)
+      .request('/');
   }
 
-  it('facility_codeが見つからない場合は404になり、next()が呼ばれない', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockResolvedValueOnce({
-      rowCount: 0,
-      rows: [],
-    } as never);
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
-
-    expect(res.status).toBe(404);
-    expect(nextSpy).not.toHaveBeenCalled();
-  });
-
-  it('DBクエリが失敗した場合は500になり、next()が呼ばれない', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockRejectedValueOnce(
-      new Error('DB接続エラー'),
-    );
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
-
-    expect(res.status).toBe(500);
-    expect(nextSpy).not.toHaveBeenCalled();
-  });
-
-  it('正常系ではfacilityCode・facilityNameがセットされ、next()が呼ばれる', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockResolvedValueOnce({
-      rowCount: 1,
-      rows: [{ facility_code: 'FAC-001', facility_name: 'テスト病院' }],
-    } as never);
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      facilityCode: 'FAC-001',
-      facilityName: 'テスト病院',
-    });
-    expect(nextSpy).toHaveBeenCalledOnce();
-  });
-});
-
-describe('adminUserOnlyMiddleware', () => {
-  beforeEach(() => {
-    process.env.SECRET_KEY = TEST_SECRET;
-    vi.resetModules();
-  });
-
-  async function buildAppWithUserId(userId: string) {
-    const { adminUserOnlyMiddleware } = await import('~/server/v2/auth');
-    const nextSpy = vi.fn(async () => {});
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', async (c, next) => {
-        c.set('userId', userId);
-        await next();
-      })
-      .use('*', async (c, next) => {
-        await adminUserOnlyMiddleware(c, async () => {
-          await nextSpy();
-          await next();
-        });
-      })
-      .get('/', (c) => c.json({ userRole: c.get('userRole') }));
-
-    return { app, nextSpy };
-  }
-
-  it('ユーザー権限情報が見つからない場合は404になり、next()が呼ばれない', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockResolvedValueOnce({
-      rowCount: 0,
-      rows: [],
-    } as never);
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
-
-    expect(res.status).toBe(404);
-    expect(nextSpy).not.toHaveBeenCalled();
-  });
-
-  it('DBクエリが失敗した場合は500になり、next()が呼ばれない', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockRejectedValueOnce(
-      new Error('DB接続エラー'),
-    );
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
-
-    expect(res.status).toBe(500);
-    expect(nextSpy).not.toHaveBeenCalled();
-  });
-
-  it('user_roleがadmin以外の場合は403になり、next()が呼ばれない', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockResolvedValueOnce({
-      rowCount: 1,
-      rows: [{ user_role: 'general' }],
-    } as never);
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
+  it('権限がadmin以外の場合、403になる', async () => {
+    const res = await requestAs('general');
 
     expect(res.status).toBe(403);
-    expect(nextSpy).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ message: '管理者権限がありません。' });
   });
 
-  it('正常系ではuserRoleがセットされ、next()が呼ばれる', async () => {
-    const dbModule = await import('~/server/config/db');
-    vi.mocked(dbModule.default.query).mockResolvedValueOnce({
-      rowCount: 1,
-      rows: [{ user_role: 'admin' }],
-    } as never);
-
-    const { app, nextSpy } = await buildAppWithUserId('user-1');
-    const res = await app.request('/');
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ userRole: 'admin' });
-    expect(nextSpy).toHaveBeenCalledOnce();
+  it('権限がadminの場合、通過する', async () => {
+    expect((await requestAs('admin')).status).toBe(204);
   });
 });
