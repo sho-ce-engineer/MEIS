@@ -18,7 +18,8 @@
     "test:e2e": "playwright test",
     "lint": "biome ci .",
     "typecheck": "nuxi typecheck",
-    "typecheck:server": "tsc --noEmit -p tsconfig.server-v2.json"
+    "typecheck:server": "tsc --noEmit -p tsconfig.server-v2.json",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",

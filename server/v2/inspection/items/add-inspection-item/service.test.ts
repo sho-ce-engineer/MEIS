@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 const selectMock = vi.fn();
 const insertMock = vi.fn();
 
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 vi.mock('~/server/db', () => ({
   db: {
     select: (...args: unknown[]) => selectMock(...args),
@@ -27,7 +30,7 @@ function mockMaxSortNumber(maxSortNumber: number | null) {
 }
 
 describe('addInspectionItem', () => {
-  it('既存アイテムがある場合、MAXのsort_number+1でINSERTする', async () => {
+  it('既存アイテムがある場合、UUIDのIDとMAXのsort_number+1でINSERTする', async () => {
     mockMaxSortNumber(2);
     const returningMock = vi
       .fn()
@@ -41,7 +44,10 @@ describe('addInspectionItem', () => {
     const result = await addInspectionItem(baseParams);
 
     expect(valuesMock).toHaveBeenCalledWith(
-      expect.objectContaining({ inspectionSortNumber: 3 }),
+      expect.objectContaining({
+        inspectionItemId: expect.stringMatching(UUID_V4),
+        inspectionSortNumber: 3,
+      }),
     );
     expect(result).toEqual({
       inspectionItemId: 'ITEM-NEW',
