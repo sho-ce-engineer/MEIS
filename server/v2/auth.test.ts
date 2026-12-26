@@ -51,7 +51,7 @@ describe('authMiddleware', () => {
 
   async function buildApp() {
     const { authMiddleware } = await import('~/server/v2/auth');
-    const { errorHandler } = await import('~/server/v2/lib/errorHandler');
+    const { errorHandler } = await import('~/server/v2/lib/error-handler');
     return new Hono<{ Variables: Variables }>()
       .use('*', authMiddleware)
       .get('/', (c) =>
@@ -191,7 +191,7 @@ describe('authMiddleware', () => {
   it('認証を通過した後のハンドラーのエラーは、メッセージを書き換えない', async () => {
     await mockSessionUser();
     const { authMiddleware } = await import('~/server/v2/auth');
-    const { errorHandler } = await import('~/server/v2/lib/errorHandler');
+    const { errorHandler } = await import('~/server/v2/lib/error-handler');
     const { HTTPException } = await import('hono/http-exception');
     const app = new Hono()
       .use('*', authMiddleware)
@@ -218,7 +218,7 @@ describe('requireAdmin', () => {
 
   async function requestAs(userRole: string) {
     const { requireAdmin } = await import('~/server/v2/auth');
-    const { errorHandler } = await import('~/server/v2/lib/errorHandler');
+    const { errorHandler } = await import('~/server/v2/lib/error-handler');
     return new Hono<{ Variables: Variables }>()
       .use('*', async (c, next) => {
         c.set('userRole', userRole);

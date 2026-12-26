@@ -9,7 +9,7 @@ import { listInspectionHistoryRequestSchema } from '~/server/v2/inspection/resul
 import { listInspectionHistory } from '~/server/v2/inspection/results/list-inspection-history/service';
 import { saveInspectionResultsRequestSchema } from '~/server/v2/inspection/results/save-inspection-results/domain';
 import { saveInspectionResults } from '~/server/v2/inspection/results/save-inspection-results/service';
-import { zValidator } from '~/server/v2/lib/zValidator';
+import { zValidator } from '~/server/v2/lib/z-validator';
 
 const app = new Hono<{ Variables: Variables }>();
 

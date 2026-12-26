@@ -5,7 +5,7 @@ import { sendMail } from '~/server/mail/send-mail';
 import { generateInviteCode } from '~/server/utils/generateInviteCode';
 import { makeInvitationMailTxt } from '~/server/utils/makeInviteMailText';
 import type { Variables } from '~/server/v2/auth';
-import { zValidator } from '~/server/v2/lib/zValidator';
+import { zValidator } from '~/server/v2/lib/z-validator';
 import {
   listUsers,
   type SortOrder,
