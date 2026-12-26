@@ -10,7 +10,7 @@ const acquisitionDateSchema = optionalTextSchema.transform((value, ctx) => {
   if (normalized === undefined) {
     ctx.addIssue({
       code: 'custom',
-      message: '購入日の形式が正しくありません。',
+      params: { reason: 'invalid_format' },
     });
     return z.NEVER;
   }

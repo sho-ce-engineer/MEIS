@@ -21,12 +21,14 @@ vi.mock('~/server/v2/notifications/mark-as-read/service', () => ({
 async function buildAppWithJwtPayload(userId: string) {
   const { default: notificationsRouter } = await import('./router');
 
+  const { errorHandler } = await import('~/server/v2/lib/error-handler');
   const app = new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
       c.set('userId', userId);
       await next();
     })
-    .route('/notifications', notificationsRouter);
+    .route('/notifications', notificationsRouter)
+    .onError(errorHandler);
 
   return app;
 }

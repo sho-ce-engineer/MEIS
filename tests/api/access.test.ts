@@ -73,3 +73,10 @@ describe('管理者の確認', () => {
     expect(status).toBe(403);
   });
 });
+
+it('無いURLは404でNOT_FOUND', async () => {
+  const { status, body } = await request('GET', '/unknown', { as: 'userA' });
+
+  expect(status).toBe(404);
+  expect(body).toEqual({ code: 'NOT_FOUND' });
+});
