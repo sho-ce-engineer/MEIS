@@ -4,7 +4,6 @@ import {
   selectUserRows,
 } from './drizzle-repository';
 
-export type { SortOrder, SortRow } from './drizzle-repository';
 export type ListUsersParams = SelectUserRowsParams;
 
 export const listUsers = async (params: ListUsersParams) => {

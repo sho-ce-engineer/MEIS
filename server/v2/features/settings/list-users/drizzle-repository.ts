@@ -7,14 +7,14 @@ const sortColumnMap = {
   userRole: users.userRole,
 } as const;
 
-export type SortRow = keyof typeof sortColumnMap;
+export type SortBy = keyof typeof sortColumnMap;
 export type SortOrder = 'asc' | 'desc';
 
 export interface SelectUserRowsParams {
   facilityCode: string;
   page: number;
   itemsPerPage: number;
-  sortRow: SortRow;
+  sortBy: SortBy;
   sortOrder: SortOrder;
 }
 
@@ -22,7 +22,7 @@ export const selectUserRows = async ({
   facilityCode,
   page,
   itemsPerPage,
-  sortRow,
+  sortBy,
   sortOrder,
 }: SelectUserRowsParams) => {
   const orderFn = sortOrder === 'asc' ? asc : desc;
@@ -35,7 +35,8 @@ export const selectUserRows = async ({
     })
     .from(users)
     .where(and(eq(users.facilityCode, facilityCode), isNull(users.deletedAt)))
-    .orderBy(orderFn(sortColumnMap[sortRow]))
+    // 同じ値の中の順番も決めて、ページをまたいだ重複と抜けを防ぐ
+    .orderBy(orderFn(sortColumnMap[sortBy]), asc(users.userId))
     .limit(itemsPerPage)
     .offset((page - 1) * itemsPerPage);
 };
