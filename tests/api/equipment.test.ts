@@ -119,6 +119,45 @@ describe('台帳の一覧', () => {
   });
 });
 
+describe('台帳の、決まった値から選ぶ項目の絞り込み', () => {
+  beforeEach(async () => {
+    const equipment = [
+      ['ME-001', 'active', '加入'],
+      ['ME-002', 'active', '未加入'],
+      ['ME-003', 'inactive', '加入'],
+      ['ME-004', 'inactive', '未加入'],
+    ] as const;
+    for (const [
+      equipmentId,
+      equipmentStatus,
+      equipmentMaintenanceContract,
+    ] of equipment) {
+      await addEquipment(db, {
+        equipmentId,
+        facilityCode: 'A',
+        equipmentStatus,
+        equipmentMaintenanceContract,
+      });
+    }
+  });
+
+  it.each([
+    [{ equipmentStatus: 'active' }, ['ME-001', 'ME-002']],
+    [{ equipmentStatus: 'inactive' }, ['ME-003', 'ME-004']],
+    [{ equipmentMaintenanceContract: '加入' }, ['ME-001', 'ME-003']],
+    [{ equipmentMaintenanceContract: '未加入' }, ['ME-002', 'ME-004']],
+    [
+      { equipmentStatus: 'active', equipmentMaintenanceContract: '加入' },
+      ['ME-001'],
+    ],
+  ])('%oは、値が完全に一致する機器だけになる', async (filterCriteria, expected) => {
+    const { items, total } = await listLedger({ filterCriteria });
+
+    expect(items.map((item) => item.equipmentId)).toEqual(expected);
+    expect(total).toBe(expected.length);
+  });
+});
+
 describe('機器の更新', () => {
   beforeEach(() =>
     addEquipment(db, {
