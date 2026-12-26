@@ -10,10 +10,10 @@ vi.mock('~/server/db', () => ({
 
 const baseParams = {
   facilityCode: 'FAC001',
+  userId: 'USER-001',
   results: [
     {
       resultId: 'RESULT-001',
-      userId: 'USER-001',
       inspectionItemId: 'ITEM-001',
       equipmentId: 'EQ-001',
       equipmentSerialNumber: 'SN-001',
@@ -44,6 +44,7 @@ describe('saveInspectionResults', () => {
       expect.objectContaining({
         resultId: 'RESULT-001',
         facilityCode: 'FAC001',
+        userId: 'USER-001',
         result: '55',
       }),
     );
