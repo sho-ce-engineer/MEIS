@@ -3,10 +3,10 @@ import { except } from 'hono/combine';
 import { authMiddleware } from '~/server/v2/auth/middleware';
 import authRouter from '~/server/v2/auth/router';
 import equipmentRouter from '~/server/v2/features/equipment/router';
+import inspectionRouter from '~/server/v2/features/inspection/router';
 import issuesRouter from '~/server/v2/features/issues/router';
 import notificationsRouter from '~/server/v2/features/notifications/router';
 import settingsRouter from '~/server/v2/features/settings/router';
-import inspectionRouter from '~/server/v2/inspection/router';
 import { errorHandler } from '~/server/v2/lib/error-handler';
 import type { ApiError } from '~/types/api-error';
 
