@@ -1,10 +1,6 @@
 import { Hono } from 'hono';
 import { except } from 'hono/combine';
-import {
-  adminUserOnlyMiddleware,
-  authMiddleware,
-  facilityMiddleware,
-} from '~/server/v2/auth';
+import { authMiddleware, requireAdmin } from '~/server/v2/auth';
 import authRouter from '~/server/v2/auth/router';
 import equipmentRouter from '~/server/v2/equipment/router';
 import inspectionRouter from '~/server/v2/inspection/router';
@@ -16,14 +12,10 @@ import settingsRouter from '~/server/v2/settings/router';
 const app = new Hono()
   .basePath('/api/v2')
   .use('*', except('/api/v2/accounts', authMiddleware))
-  .use('/issues/*', facilityMiddleware)
-  .use('/inspection/*', facilityMiddleware)
-  .use('/equipment/*', facilityMiddleware)
-  .use('/settings/*', facilityMiddleware)
-  .use('/settings/users', adminUserOnlyMiddleware)
-  .use('/settings/role', adminUserOnlyMiddleware)
-  .use('/settings/user', adminUserOnlyMiddleware)
-  .use('/settings/invitations', adminUserOnlyMiddleware)
+  .use('/settings/users', requireAdmin)
+  .use('/settings/role', requireAdmin)
+  .use('/settings/user', requireAdmin)
+  .use('/settings/invitations', requireAdmin)
   .route('/accounts', authRouter)
   .route('/notifications', notificationsRouter)
   .route('/issues', issuesRouter)
