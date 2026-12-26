@@ -4,8 +4,7 @@ import pg from 'pg';
 import pool from '~/server/config/db';
 import * as schema from './schema';
 
-/** 新しいコードでは直接読み込まず、getDb() を使う */
-export const db = drizzle(pool, { schema });
+const db = drizzle(pool, { schema });
 
 /**
  * DBの接続を受け取る唯一の入口。リクエストの処理の中で呼ぶ。
