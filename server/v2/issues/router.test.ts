@@ -26,12 +26,14 @@ vi.mock('./list-issues/service', () => ({
 async function buildAppWithFacilityCode(facilityCode: string) {
   const { default: issuesRouter } = await import('./router');
 
+  const { errorHandler } = await import('~/server/v2/lib/error-handler');
   const app = new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
       c.set('facilityCode', facilityCode);
       await next();
     })
-    .route('/issues', issuesRouter);
+    .route('/issues', issuesRouter)
+    .onError(errorHandler);
 
   return app;
 }

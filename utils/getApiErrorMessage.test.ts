@@ -17,7 +17,24 @@ describe('getApiErrorMessage', () => {
     );
   });
 
-  it('レスポンスにmessageが無い場合、既定の文言を返す', () => {
+  it('レスポンスが{ code }の場合、codeに対応する文面を返す', () => {
+    const error = buildFetchError({
+      code: 'INVALID_INPUT',
+      details: { fields: [] },
+    });
+
+    expect(getApiErrorMessage(error, '既定の文言')).toBe(
+      '入力内容に誤りがあります。',
+    );
+  });
+
+  it('文面を決めていないcodeの場合、既定の文言を返す', () => {
+    expect(
+      getApiErrorMessage(buildFetchError({ code: 'NOT_FOUND' }), '既定の文言'),
+    ).toBe('既定の文言');
+  });
+
+  it('レスポンスにmessageもcodeも無い場合、既定の文言を返す', () => {
     expect(getApiErrorMessage(buildFetchError('Not Found'), '既定の文言')).toBe(
       '既定の文言',
     );

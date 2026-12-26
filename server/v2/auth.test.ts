@@ -183,9 +183,7 @@ describe('authMiddleware', () => {
     });
 
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({
-      message: 'サーバーエラーが発生しました。',
-    });
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
   });
 
   it('認証を通過した後のハンドラーのエラーは、メッセージを書き換えない', async () => {
