@@ -15,7 +15,7 @@ const baseParams = {
   facilityCode: 'FAC001',
   page: 1,
   itemsPerPage: 10,
-  sortRow: 'userName',
+  sortBy: 'userName',
   sortOrder: 'asc',
 } as const;
 
