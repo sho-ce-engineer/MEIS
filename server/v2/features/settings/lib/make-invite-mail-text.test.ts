@@ -6,7 +6,7 @@ beforeAll(() => {
 
 describe('makeInvitationMailTxt', () => {
   it('施設名・招待者名・招待リンクを含み、注意書きは含まない（sendMailが付け足すため）', async () => {
-    const { makeInvitationMailTxt } = await import('./makeInviteMailText');
+    const { makeInvitationMailTxt } = await import('./make-invite-mail-text');
 
     const { text, html } = makeInvitationMailTxt({
       facilityName: 'テスト病院',

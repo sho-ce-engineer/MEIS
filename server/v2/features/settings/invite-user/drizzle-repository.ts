@@ -1,17 +1,17 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { db } from '~/server/db';
+import { getDb } from '~/server/db';
 import { invitations, users } from '~/server/db/schema';
 
-export interface GetInviterNameParams {
+export interface SelectInviterNameParams {
   userId: string;
   facilityCode: string;
 }
 
-export const getInviterName = async ({
+export const selectInviterName = async ({
   userId,
   facilityCode,
-}: GetInviterNameParams) => {
-  const [inviter] = await db
+}: SelectInviterNameParams) => {
+  const [inviter] = await getDb()
     .select({ userName: users.userName })
     .from(users)
     .where(
@@ -25,7 +25,7 @@ export const getInviterName = async ({
   return inviter?.userName;
 };
 
-export interface AddInvitationParams {
+export interface InsertInvitationRowParams {
   email: string;
   facilityCode: string;
   userRole: string;
@@ -33,18 +33,18 @@ export interface AddInvitationParams {
   inviteCode: string;
 }
 
-export const addInvitation = async ({
+export const insertInvitationRow = async ({
   email,
   facilityCode,
   userRole,
   invitedByUserId,
   inviteCode,
-}: AddInvitationParams) => {
+}: InsertInvitationRowParams) => {
   const expiresAt = new Date(
     Date.now() + 1000 * 60 * 60 * 24 * 7,
   ).toISOString(); // 7日間有効
 
-  const [rows] = await db
+  const [rows] = await getDb()
     .insert(invitations)
     .values({
       email,
