@@ -8,7 +8,7 @@ import { deleteIssueRequestSchema } from '~/server/v2/issues/delete-issue/domain
 import { deleteIssue } from '~/server/v2/issues/delete-issue/service';
 import { listIssuesRequestSchema } from '~/server/v2/issues/list-issues/domain';
 import { listIssues } from '~/server/v2/issues/list-issues/service';
-import { zValidator } from '~/server/v2/lib/zValidator';
+import { zValidator } from '~/server/v2/lib/z-validator';
 
 const app = new Hono<{ Variables: Variables }>();
 
