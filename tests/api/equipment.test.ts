@@ -215,11 +215,10 @@ describe('機器の更新', () => {
       equipmentName: '変更後',
       acquisitionDate: '2024-04-01',
     });
-    const details = await request('POST', '/equipment/details', {
+    const details = await request('GET', '/equipment/id/ME-001', {
       as: 'userA',
-      body: { equipmentId: 'ME-001' },
     });
-    expect(details.body).toEqual({
+    expect(details.body).toMatchObject({
       equipmentName: '変更後',
       equipmentModel: 'TE-351',
       equipmentSerialNumber: 'SN-001',
@@ -250,9 +249,8 @@ describe('機器の更新', () => {
       as: 'adminB',
       body: { updatedItem: { ...newEquipment, equipmentName: '変更後' } },
     });
-    const details = await request('POST', '/equipment/details', {
+    const details = await request('GET', '/equipment/id/ME-001', {
       as: 'adminB',
-      body: { equipmentId: 'ME-001' },
     });
 
     expect(update.status).toBe(404);
@@ -303,32 +301,227 @@ describe('機器の取り込み', () => {
   });
 });
 
+describe('1件の取得', () => {
+  it('院内管理IDと、編集できる10項目を返す', async () => {
+    const equipment = {
+      ...newEquipment,
+      equipmentNotes: '予備機',
+      equipmentStorageLocation: 'ME室',
+    };
+    await request('POST', '/equipment/add', { as: 'userA', body: equipment });
+
+    const { status, body } = await request('GET', '/equipment/id/ME-001', {
+      as: 'userA',
+    });
+
+    expect(status).toBe(200);
+    // 購入日は日本時間の日付で返す
+    expect(body).toEqual(equipment);
+  });
+
+  it('inactiveの機器と、空の項目がある機器も返す', async () => {
+    await db.insert(equipmentLedger).values({
+      equipmentId: 'ME-001',
+      facilityCode: 'A',
+      equipmentName: '名前だけの機器',
+      equipmentStatus: 'inactive',
+    });
+
+    const { body } = await request('GET', '/equipment/id/ME-001', {
+      as: 'userA',
+    });
+
+    expect(body).toEqual({
+      equipmentId: 'ME-001',
+      equipmentName: '名前だけの機器',
+      equipmentModel: null,
+      equipmentManufacturer: null,
+      equipmentSerialNumber: null,
+      equipmentType: null,
+      acquisitionDate: null,
+      equipmentStatus: 'inactive',
+      equipmentNotes: null,
+      equipmentMaintenanceContract: null,
+      equipmentStorageLocation: null,
+    });
+  });
+
+  it.each([
+    'ME/001',
+    '輸液 1号',
+    '50%',
+    'A?b#c',
+    'types',
+  ])('院内管理IDが%sでも、変換して送れば取得できる', async (equipmentId) => {
+    await addEquipment(db, { equipmentId, facilityCode: 'A' });
+
+    const { status, body } = await request(
+      'GET',
+      `/equipment/id/${encodeURIComponent(equipmentId)}`,
+      { as: 'userA' },
+    );
+
+    expect(status).toBe(200);
+    expect(body.equipmentId).toBe(equipmentId);
+  });
+
+  it('台帳に無い院内管理IDは、404になる', async () => {
+    const { status, body } = await request('GET', '/equipment/id/ME-999', {
+      as: 'userA',
+    });
+
+    expect(status).toBe(404);
+    expect(body).toEqual({ code: 'NOT_FOUND' });
+  });
+});
+
 describe('入力の候補', () => {
-  it('自分の施設の値だけを、重複なしで返す', async () => {
-    await addEquipment(db, { equipmentId: 'ME-001', facilityCode: 'A' });
-    await addEquipment(db, { equipmentId: 'ME-002', facilityCode: 'A' });
+  const MODELS_PATH = `/equipment/models?equipmentType=${encodeURIComponent('輸液ポンプ')}`;
+
+  const listCandidates = async (path: string) => {
+    const { status, body } = await request('GET', path, { as: 'userA' });
+    expect(status).toBe(200);
+    return body;
+  };
+
+  it('自分の施設の値だけを、重複なしの昇順で返す', async () => {
     await addEquipment(db, {
       equipmentId: 'ME-003',
-      facilityCode: 'B',
+      facilityCode: 'A',
+      equipmentType: '輸液ポンプ',
+      equipmentManufacturer: 'メーカーB',
+      equipmentModel: 'TE-261',
+    });
+    for (const equipmentId of ['ME-002', 'ME-001']) {
+      await addEquipment(db, {
+        equipmentId,
+        facilityCode: 'A',
+        equipmentManufacturer: 'メーカーA',
+      });
+    }
+    await addEquipment(db, {
+      equipmentId: 'ME-004',
+      facilityCode: 'A',
       equipmentType: '人工呼吸器',
-      equipmentManufacturer: 'コヴィディエン',
+      equipmentManufacturer: 'メーカーC',
       equipmentModel: 'PB980',
     });
-    const as = 'userA';
-
-    const types = await request('GET', '/equipment/types', { as });
-    const manufacturers = await request('GET', '/equipment/manufacturer', {
-      as,
+    await addEquipment(db, {
+      equipmentId: 'ME-005',
+      facilityCode: 'B',
+      equipmentType: '除細動器',
+      equipmentManufacturer: 'メーカーD',
+      equipmentModel: 'TEC-5600',
     });
-    const models = await request('POST', '/equipment/models', {
-      as,
-      body: { equipmentType: '輸液ポンプ' },
-    });
-    const ids = await request('GET', '/equipment/id', { as });
 
-    expect(types.body).toEqual([{ equipmentType: '輸液ポンプ' }]);
-    expect(manufacturers.body).toEqual([{ equipmentManufacturer: 'テルモ' }]);
-    expect(models.body).toEqual([{ equipmentModel: 'TE-171' }]);
-    expect(ids.body.toSorted()).toEqual(['ME-001', 'ME-002']);
+    expect(await listCandidates('/equipment/ids')).toEqual({
+      items: ['ME-001', 'ME-002', 'ME-003', 'ME-004'],
+    });
+    expect(await listCandidates('/equipment/types')).toEqual({
+      items: ['人工呼吸器', '輸液ポンプ'],
+    });
+    expect(await listCandidates('/equipment/manufacturers')).toEqual({
+      items: ['メーカーA', 'メーカーB', 'メーカーC'],
+    });
+    // 型番は、指定した種別のものだけ
+    expect(await listCandidates(MODELS_PATH)).toEqual({
+      items: ['TE-171', 'TE-261'],
+    });
+  });
+
+  it('空（nullと空文字）は除く', async () => {
+    for (const [equipmentId, empty] of [
+      ['ME-001', null],
+      ['ME-002', ''],
+    ] as const) {
+      await addEquipment(db, {
+        equipmentId,
+        facilityCode: 'A',
+        equipmentManufacturer: empty,
+        equipmentModel: empty,
+      });
+      await addEquipment(db, {
+        equipmentId: `${equipmentId}-2`,
+        facilityCode: 'A',
+        equipmentType: empty,
+      });
+    }
+
+    expect(await listCandidates('/equipment/types')).toEqual({
+      items: ['輸液ポンプ'],
+    });
+    expect(await listCandidates('/equipment/manufacturers')).toEqual({
+      items: ['テルモ'],
+    });
+    expect(await listCandidates(MODELS_PATH)).toEqual({ items: [] });
+  });
+
+  it.each([
+    '/equipment/ids',
+    '/equipment/types',
+    '/equipment/manufacturers',
+    MODELS_PATH,
+  ])('1件も無いとき、%sは200と空の配列を返す', async (path) => {
+    expect(await listCandidates(path)).toEqual({ items: [] });
+  });
+
+  it('稼働状況で絞り込み、省略するとactiveだけになる', async () => {
+    for (const [equipmentId, equipmentStatus] of [
+      ['active', 'active'],
+      ['inactive', 'inactive'],
+      // 稼働状況が空の機器は、activeとして扱う
+      ['null', null],
+      ['empty', ''],
+    ] as const) {
+      await addEquipment(db, {
+        equipmentId,
+        facilityCode: 'A',
+        equipmentStatus,
+        equipmentType: `種別-${equipmentId}`,
+        equipmentManufacturer: `メーカー-${equipmentId}`,
+      });
+    }
+
+    const ACTIVE = ['active', 'empty', 'null'];
+    const both = 'equipmentStatus=active&equipmentStatus=inactive';
+    expect(await listCandidates('/equipment/ids')).toEqual({ items: ACTIVE });
+    expect(
+      await listCandidates('/equipment/ids?equipmentStatus=inactive'),
+    ).toEqual({ items: ['inactive'] });
+    expect(await listCandidates(`/equipment/ids?${both}`)).toEqual({
+      items: ['active', 'empty', 'inactive', 'null'],
+    });
+    expect(await listCandidates('/equipment/types')).toEqual({
+      items: ACTIVE.map((id) => `種別-${id}`),
+    });
+    expect(await listCandidates('/equipment/manufacturers')).toEqual({
+      items: ACTIVE.map((id) => `メーカー-${id}`),
+    });
+  });
+
+  it('型番も稼働状況で絞り込む', async () => {
+    await addEquipment(db, { equipmentId: 'ME-001', facilityCode: 'A' });
+    await addEquipment(db, {
+      equipmentId: 'ME-002',
+      facilityCode: 'A',
+      equipmentStatus: 'inactive',
+      equipmentModel: 'TE-112',
+    });
+
+    expect(await listCandidates(MODELS_PATH)).toEqual({ items: ['TE-171'] });
+    expect(
+      await listCandidates(`${MODELS_PATH}&equipmentStatus=inactive`),
+    ).toEqual({ items: ['TE-112'] });
+  });
+
+  it('決まった値に無い稼働状況は、400になる', async () => {
+    const { status, body } = await request(
+      'GET',
+      '/equipment/ids?equipmentStatus=retired',
+      { as: 'userA' },
+    );
+
+    expect(status).toBe(400);
+    expect(body.code).toBe('INVALID_INPUT');
   });
 });

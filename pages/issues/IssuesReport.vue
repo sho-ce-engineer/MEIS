@@ -12,7 +12,8 @@
           class="mr-4"
           @click="
             {
-              ((filterCriteriaDialog = true), fetchEquipmentIdItems());
+              ((filterCriteriaDialog = true),
+                fetchEquipmentIdItems(['active', 'inactive']));
             }
           "
           >絞り込み</v-btn
@@ -110,7 +111,7 @@
           prepend-icon="mdi-plus"
           @click="
             {
-              ((issuesReportDialog = true), fetchEquipmentIdItems());
+              ((issuesReportDialog = true), fetchEquipmentIdItems(['active']));
             }
           "
         >
@@ -500,13 +501,16 @@ const sortbyReportedDate = (date: Date | undefined) => {
 
 //機器IDのオートコンプリート
 const equipmentIdItems = ref<string[]>([]);
-const fetchEquipmentIdItems = async () => {
+const fetchEquipmentIdItems = async (
+  equipmentStatus: ('active' | 'inactive')[],
+) => {
   loading.value = true;
   try {
-    const response = await $fetch<string[]>('/api/v2/equipment/id', {
-      method: 'GET',
-    });
-    equipmentIdItems.value = response;
+    const response = await $fetch<{ items: string[] }>(
+      '/api/v2/equipment/ids',
+      { query: { equipmentStatus } },
+    );
+    equipmentIdItems.value = response.items;
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
@@ -526,13 +530,7 @@ const fetchEquipmentDetail = async (equipmentId: string) => {
   loading.value = true;
   try {
     const response = await $fetch<EquipmentDetails>(
-      '/api/v2/equipment/details',
-      {
-        method: 'POST',
-        body: {
-          equipmentId: equipmentId,
-        },
-      },
+      `/api/v2/equipment/id/${encodeURIComponent(equipmentId)}`,
     );
     equipmentDetail.value = response;
   } catch (error) {

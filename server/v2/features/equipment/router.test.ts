@@ -131,101 +131,106 @@ describe('equipment router: GET /download-sample-xlsx-ledger', () => {
   });
 });
 
-describe('equipment router: GET /types', () => {
+describe.each([
+  {
+    path: '/equipment/ids',
+    mock: listEquipmentIdsMock,
+    query: '',
+    params: {},
+  },
+  {
+    path: '/equipment/types',
+    mock: listEquipmentTypesMock,
+    query: '',
+    params: {},
+  },
+  {
+    path: '/equipment/manufacturers',
+    mock: listEquipmentManufacturersMock,
+    query: '',
+    params: {},
+  },
+  {
+    path: '/equipment/models',
+    mock: listEquipmentModelsMock,
+    query: 'equipmentType=人工呼吸器',
+    params: { equipmentType: '人工呼吸器' },
+  },
+])('equipment router: 候補の一覧 GET $path', ({
+  path,
+  mock,
+  query,
+  params,
+}) => {
   beforeEach(() => {
     vi.resetModules();
-    listEquipmentTypesMock.mockReset();
+    mock.mockReset();
+    mock.mockResolvedValue({ items: ['A', 'B'] });
   });
 
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('認証済み・DB正常応答の場合、200でlistEquipmentTypesの結果を返す', async () => {
-    listEquipmentTypesMock.mockResolvedValue([{ equipmentType: '人工呼吸器' }]);
-
+  it('稼働状況を省略した場合、activeだけを条件にした結果を200で返す', async () => {
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/types');
+    const res = await app.request(`${path}?${query}`);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([{ equipmentType: '人工呼吸器' }]);
-    expect(listEquipmentTypesMock).toHaveBeenCalledWith({
+    expect(await res.json()).toEqual({ items: ['A', 'B'] });
+    expect(mock).toHaveBeenCalledWith({
+      ...params,
       facilityCode: 'FAC001',
+      equipmentStatus: ['active'],
     });
   });
 
-  it('認証済み・DBエラーの場合、500になる', async () => {
-    listEquipmentTypesMock.mockRejectedValue(new Error('DB接続エラー'));
+  it.each([
+    ['equipmentStatus=inactive', ['inactive']],
+    ['equipmentStatus=active&equipmentStatus=inactive', ['active', 'inactive']],
+  ])('稼働状況を%sで指定できる', async (statusQuery, equipmentStatus) => {
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request(`${path}?${query}&${statusQuery}`);
+
+    expect(res.status).toBe(200);
+    expect(mock).toHaveBeenCalledWith({
+      ...params,
+      facilityCode: 'FAC001',
+      equipmentStatus,
+    });
+  });
+
+  it.each([
+    ['決まった値に無い稼働状況', 'equipmentStatus=retired', 'equipmentStatus'],
+    ['決まりに無い条件', 'search=A', 'search'],
+  ])('%sの場合、400になる', async (_, invalidQuery, field) => {
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request(`${path}?${query}&${invalidQuery}`);
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      code: 'INVALID_INPUT',
+      details: { fields: [{ field }] },
+    });
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it('DBエラーの場合、500とINTERNALになる', async () => {
+    mock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/types');
+    const res = await app.request(`${path}?${query}`);
 
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
   });
 
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: equipmentRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/equipment', equipmentRouter);
-
-    const res = await app.request('/equipment/types');
-
-    expect(res.status).toBe(401);
-    expect(listEquipmentTypesMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('equipment router: 取得系のHTTPメソッド', () => {
-  it.each([
-    '/equipment/types',
-    '/equipment/manufacturer',
-    '/equipment/id',
-  ])('%sはGETで定義されており、POSTでは404になる', async (path) => {
+  it('POSTでは404になる', async () => {
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request(path, { method: 'POST' });
 
     expect(res.status).toBe(404);
   });
-});
-
-describe('equipment router: GET /manufacturer', () => {
-  beforeEach(() => {
-    vi.resetModules();
-    listEquipmentManufacturersMock.mockReset();
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('認証済み・DB正常応答の場合、200でlistEquipmentManufacturersの結果を返す', async () => {
-    listEquipmentManufacturersMock.mockResolvedValue([
-      { equipmentManufacturer: 'メーカーA' },
-    ]);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/manufacturer');
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([{ equipmentManufacturer: 'メーカーA' }]);
-    expect(listEquipmentManufacturersMock).toHaveBeenCalledWith({
-      facilityCode: 'FAC001',
-    });
-  });
-
-  it('認証済み・DBエラーの場合、500になる', async () => {
-    listEquipmentManufacturersMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/manufacturer');
-
-    expect(res.status).toBe(500);
-  });
 
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
     process.env.SECRET_KEY = 'test-secret-key';
@@ -237,166 +242,33 @@ describe('equipment router: GET /manufacturer', () => {
       .use('*', authMiddleware)
       .route('/equipment', equipmentRouter);
 
-    const res = await app.request('/equipment/manufacturer');
+    const res = await app.request(`${path}?${query}`);
 
     expect(res.status).toBe(401);
-    expect(listEquipmentManufacturersMock).not.toHaveBeenCalled();
+    expect(mock).not.toHaveBeenCalled();
   });
 });
 
-describe('equipment router: GET /id', () => {
-  beforeEach(() => {
-    vi.resetModules();
-    listEquipmentIdsMock.mockReset();
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('認証済み・DB正常応答の場合、200でequipmentIdを平坦化した配列を返す', async () => {
-    listEquipmentIdsMock.mockResolvedValue([
-      { equipmentId: 'EQ001' },
-      { equipmentId: 'EQ002' },
-    ]);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/id');
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(['EQ001', 'EQ002']);
-    expect(listEquipmentIdsMock).toHaveBeenCalledWith({
-      facilityCode: 'FAC001',
-    });
-  });
-
-  it('該当する機器が無い場合、404になる', async () => {
-    listEquipmentIdsMock.mockResolvedValue([]);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/id');
-
-    expect(res.status).toBe(404);
-  });
-
-  it('認証済み・DBエラーの場合、500になる', async () => {
-    listEquipmentIdsMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/id');
-
-    expect(res.status).toBe(500);
-  });
-
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: equipmentRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/equipment', equipmentRouter);
-
-    const res = await app.request('/equipment/id');
-
-    expect(res.status).toBe(401);
-    expect(listEquipmentIdsMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('equipment router: POST /models', () => {
-  const validBody = { equipmentType: '人工呼吸器' };
-
-  beforeEach(() => {
-    vi.resetModules();
+describe('equipment router: GET /models の種別', () => {
+  it.each([
+    '/equipment/models',
+    '/equipment/models?equipmentType=',
+  ])('%sは、種別が無いので400になる', async (path) => {
     listEquipmentModelsMock.mockReset();
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('認証済み・バリデーション成功・DB正常応答の場合、200でlistEquipmentModelsの結果を返す', async () => {
-    listEquipmentModelsMock.mockResolvedValue([{ equipmentModel: 'ModelA' }]);
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([{ equipmentModel: 'ModelA' }]);
-    expect(listEquipmentModelsMock).toHaveBeenCalledWith({
-      facilityCode: 'FAC001',
-      equipmentType: '人工呼吸器',
-    });
-  });
-
-  it('該当する機器型番が無い場合、404になる', async () => {
-    listEquipmentModelsMock.mockResolvedValue([]);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(404);
-  });
-
-  it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    listEquipmentModelsMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(500);
-  });
-
-  it('equipmentTypeが空文字の場合、400になる', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ equipmentType: '' }),
-    });
+    const res = await app.request(path);
 
     expect(res.status).toBe(400);
-    expect(listEquipmentModelsMock).not.toHaveBeenCalled();
-  });
-
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: equipmentRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/equipment', equipmentRouter);
-
-    const res = await app.request('/equipment/models', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
+    expect(await res.json()).toEqual({
+      code: 'INVALID_INPUT',
+      details: { fields: [{ field: 'equipmentType', reason: 'required' }] },
     });
-
-    expect(res.status).toBe(401);
     expect(listEquipmentModelsMock).not.toHaveBeenCalled();
   });
 });
 
-describe('equipment router: POST /details', () => {
-  const validBody = { equipmentId: 'EQ001' };
-
+describe('equipment router: GET /id/:equipmentId', () => {
   beforeEach(() => {
     vi.resetModules();
     getEquipmentMock.mockReset();
@@ -406,70 +278,39 @@ describe('equipment router: POST /details', () => {
     vi.clearAllMocks();
   });
 
-  it('認証済み・バリデーション成功・DB正常応答の場合、200でgetEquipmentの結果を返す', async () => {
-    getEquipmentMock.mockResolvedValue({
-      equipmentName: '人工呼吸器A',
-      equipmentModel: 'VT100',
-      equipmentSerialNumber: 'SN-12345',
-      equipmentType: 'Diagnostic',
-    });
+  it('認証済み・DB正常応答の場合、200でgetEquipmentの結果を返す', async () => {
+    getEquipmentMock.mockResolvedValue({ equipmentId: 'EQ001' });
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/details', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+    const res = await app.request('/equipment/id/EQ001');
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      equipmentName: '人工呼吸器A',
-      equipmentModel: 'VT100',
-      equipmentSerialNumber: 'SN-12345',
-      equipmentType: 'Diagnostic',
-    });
+    expect(await res.json()).toEqual({ equipmentId: 'EQ001' });
     expect(getEquipmentMock).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
       equipmentId: 'EQ001',
     });
   });
 
-  it('該当する機器が無い場合、404になる', async () => {
-    getEquipmentMock.mockResolvedValue(undefined);
+  it('該当する機器が無い場合、404とNOT_FOUNDになる', async () => {
+    const { AppError } = await import('~/server/v2/lib/app-error');
+    getEquipmentMock.mockRejectedValue(new AppError({ code: 'NOT_FOUND' }));
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/details', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+    const res = await app.request('/equipment/id/EQ001');
 
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ code: 'NOT_FOUND' });
   });
 
-  it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
+  it('DBエラーの場合、500とINTERNALになる', async () => {
     getEquipmentMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/details', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+    const res = await app.request('/equipment/id/EQ001');
 
     expect(res.status).toBe(500);
-  });
-
-  it('equipmentIdが空文字の場合、400になる', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/equipment/details', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ equipmentId: '' }),
-    });
-
-    expect(res.status).toBe(400);
-    expect(getEquipmentMock).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
   });
 
   it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
@@ -482,11 +323,7 @@ describe('equipment router: POST /details', () => {
       .use('*', authMiddleware)
       .route('/equipment', equipmentRouter);
 
-    const res = await app.request('/equipment/details', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+    const res = await app.request('/equipment/id/EQ001');
 
     expect(res.status).toBe(401);
     expect(getEquipmentMock).not.toHaveBeenCalled();

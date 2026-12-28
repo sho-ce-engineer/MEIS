@@ -1,11 +1,18 @@
 import {
-  type SelectEquipmentManufacturerRowsParams,
-  selectEquipmentManufacturerRows,
-} from './drizzle-repository';
+  type SelectCandidateValuesParams,
+  selectCandidateValues,
+} from '../drizzle-shared-repository';
 
-export type ListEquipmentManufacturersParams =
-  SelectEquipmentManufacturerRowsParams;
+export type ListEquipmentManufacturersParams = Omit<
+  SelectCandidateValuesParams,
+  'column' | 'equipmentType'
+>;
 
-export const listEquipmentManufacturers = (
+export const listEquipmentManufacturers = async (
   params: ListEquipmentManufacturersParams,
-) => selectEquipmentManufacturerRows(params);
+) => ({
+  items: await selectCandidateValues({
+    ...params,
+    column: 'equipmentManufacturer',
+  }),
+});
