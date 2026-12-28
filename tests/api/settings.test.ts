@@ -2,7 +2,12 @@ import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import pg from 'pg';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { announcements, userNotifications, users } from '~/server/db/schema';
+import {
+  announcements,
+  issues,
+  userNotifications,
+  users,
+} from '~/server/db/schema';
 import {
   addEquipment,
   addInspectionItem,
@@ -161,6 +166,28 @@ describe('メンバーの管理', () => {
     expect(body).toEqual({ deleteType });
     const rows = await db.query.userNotifications.findMany();
     expect(rows.map(({ userId }) => userId)).toEqual(['adminA']);
+  });
+
+  it('トラブル報告だけがあるメンバーも、行を残して削除する', async () => {
+    await db.insert(issues).values({
+      issueId: 'issue-1',
+      facilityCode: 'A',
+      reporterUserId: 'userA',
+      respondedAt: '2026-04-01T01:00:00Z',
+      location: 'ICU',
+      description: '電源が入らない',
+    });
+
+    const { status, body } = await deleteUser('userA');
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ deleteType: 'soft' });
+    expect((await listUsers()).items.map(({ userId }) => userId)).toEqual([
+      'adminA',
+    ]);
+    expect(
+      (await request('GET', '/issues/issue-1', { as: 'adminA' })).body,
+    ).toMatchObject({ reporterName: 'userA' });
   });
 
   it('削除するメンバーの行を、点検の記録を調べる前にロックする', async () => {
