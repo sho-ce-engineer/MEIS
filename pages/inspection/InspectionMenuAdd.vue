@@ -23,8 +23,6 @@
           v-model="selectedEquipmentType"
           :items="equipmentTypes"
           label="点検内容を作成する機器の種類を選択してください。"
-          item-title="equipmentType"
-          item-value="equipmentType"
           @update:modelValue="fetchEquipmentModels"
           hint="台帳に登録されている機器種別をもとに表示されます。"
           persistent-hint
@@ -37,8 +35,6 @@
           v-model="selectedEquipmentModel"
           :items="equipmentModel"
           label="点検内容を作成する機器の型番を選択してください。"
-          item-title="equipmentModel"
-          item-value="equipmentModel"
           @update:modelValue="fetchInspectionTypes"
           hint="ここは機器台帳に登録されている機器の型番が表示されます。"
           persistent-hint
@@ -296,17 +292,14 @@ const updateShowAlert = (value: boolean) => {
 };
 
 // 機器種類の取得
-const equipmentTypes = ref<{ equipmentType: string }[]>([]);
+const equipmentTypes = ref<string[]>([]);
 const equipmentTypesDisabled = ref(false);
 const fetchEquipmentTypes = async () => {
   try {
-    const response = await $fetch<{ equipmentType: string }[]>(
+    const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/types',
-      {
-        method: 'GET',
-      },
     );
-    equipmentTypes.value = response;
+    equipmentTypes.value = response.items;
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
@@ -319,7 +312,7 @@ const fetchEquipmentTypes = async () => {
 };
 
 // 機器型番の取得
-const equipmentModel = ref<{ equipmentModel: string }[]>([]);
+const equipmentModel = ref<string[]>([]);
 const equipmentModelDisabled = ref(true);
 const selectedEquipmentType = ref<string>('');
 const fetchEquipmentModels = async () => {
@@ -330,16 +323,21 @@ const fetchEquipmentModels = async () => {
     return;
   }
   try {
-    const response = await $fetch<{ equipmentModel: string }[]>(
+    const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/models',
       {
-        method: 'POST',
-        body: {
+        query: {
           equipmentType: selectedEquipmentType.value,
         },
       },
     );
-    equipmentModel.value = response;
+    if (response.items.length === 0) {
+      alertMessage.value = '機器型番が見つかりません。登録を確認してください。';
+      alertType.value = 'error';
+      showAlert.value = true;
+      return;
+    }
+    equipmentModel.value = response.items;
     equipmentModelDisabled.value = false;
     equipmentTypesDisabled.value = true;
   } catch (error) {
