@@ -13,10 +13,18 @@ export const selectEquipmentRow = async ({
 }: SelectEquipmentRowParams) => {
   const [row] = await getDb()
     .select({
+      equipmentId: equipmentLedger.equipmentId,
       equipmentName: equipmentLedger.equipmentName,
       equipmentModel: equipmentLedger.equipmentModel,
+      equipmentManufacturer: equipmentLedger.equipmentManufacturer,
       equipmentSerialNumber: equipmentLedger.equipmentSerialNumber,
       equipmentType: equipmentLedger.equipmentType,
+      acquisitionDate: equipmentLedger.acquisitionDate,
+      equipmentStatus: equipmentLedger.equipmentStatus,
+      equipmentNotes: equipmentLedger.equipmentNotes,
+      equipmentMaintenanceContract:
+        equipmentLedger.equipmentMaintenanceContract,
+      equipmentStorageLocation: equipmentLedger.equipmentStorageLocation,
     })
     .from(equipmentLedger)
     .where(
