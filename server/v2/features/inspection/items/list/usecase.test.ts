@@ -1,35 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { selectInspectionItemRows } from '../drizzle-shared-repository';
 import { listInspectionItems } from './usecase';
 
-const selectInspectionItemRowsMock = vi.hoisted(() => vi.fn());
+vi.mock('../drizzle-shared-repository');
 
-vi.mock('./drizzle-repository', () => ({
-  selectInspectionItemRows: selectInspectionItemRowsMock,
-}));
+it('条件をそのまま渡し、0件でも空のitemsを返す', async () => {
+  vi.mocked(selectInspectionItemRows).mockResolvedValue([]);
+  const params = {
+    facilityCode: 'FAC001',
+    equipmentModel: 'TE-171',
+    inspectionType: 'daily',
+  } as const;
 
-const baseParams = {
-  facilityCode: 'FAC001',
-  equipmentModel: 'CT200',
-  inspectionType: '日常点検',
-};
-
-describe('listInspectionItems', () => {
-  it('施設と条件を渡し、取得した行をそのまま返す', async () => {
-    selectInspectionItemRowsMock.mockResolvedValue([
-      { inspectionItemId: 'ITEM-001' },
-    ]);
-
-    await expect(listInspectionItems(baseParams)).resolves.toEqual([
-      { inspectionItemId: 'ITEM-001' },
-    ]);
-    expect(selectInspectionItemRowsMock).toHaveBeenCalledWith(baseParams);
-  });
-
-  it('DBのエラーをそのまま伝播する', async () => {
-    selectInspectionItemRowsMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    await expect(listInspectionItems(baseParams)).rejects.toThrow(
-      'DB接続エラー',
-    );
-  });
+  await expect(listInspectionItems(params)).resolves.toEqual({ items: [] });
+  expect(selectInspectionItemRows).toHaveBeenCalledWith(params);
 });

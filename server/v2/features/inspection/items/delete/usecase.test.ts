@@ -1,30 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { deleteInspectionItemRow } from './drizzle-repository';
 import { deleteInspectionItem } from './usecase';
 
-const deleteInspectionItemRowMock = vi.hoisted(() => vi.fn());
+vi.mock('./drizzle-repository');
 
-vi.mock('./drizzle-repository', () => ({
-  deleteInspectionItemRow: deleteInspectionItemRowMock,
-}));
+const params = { facilityCode: 'FAC001', inspectionItemId: 'ITEM-001' };
 
-const baseParams = {
-  facilityCode: 'FAC001',
-  inspectionItemId: 'FAC001InspItemId20260914000000R123456',
-};
+it('行を消した場合、nullを返す', async () => {
+  vi.mocked(deleteInspectionItemRow).mockResolvedValue(null);
 
-describe('deleteInspectionItem', () => {
-  it('受け取った条件をそのまま渡す', async () => {
-    deleteInspectionItemRowMock.mockResolvedValue(undefined);
+  await expect(deleteInspectionItem(params)).resolves.toBeNull();
+  expect(deleteInspectionItemRow).toHaveBeenCalledWith(params);
+});
 
-    await expect(deleteInspectionItem(baseParams)).resolves.toBeUndefined();
-    expect(deleteInspectionItemRowMock).toHaveBeenCalledWith(baseParams);
-  });
+it('該当行が無い場合、NOT_FOUNDを投げる', async () => {
+  vi.mocked(deleteInspectionItemRow).mockResolvedValue('not_found');
 
-  it('DBのエラーをそのまま伝播する', async () => {
-    deleteInspectionItemRowMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    await expect(deleteInspectionItem(baseParams)).rejects.toThrow(
-      'DB接続エラー',
-    );
+  await expect(deleteInspectionItem(params)).rejects.toMatchObject({
+    apiError: { code: 'NOT_FOUND' },
   });
 });

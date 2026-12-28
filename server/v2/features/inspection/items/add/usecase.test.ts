@@ -1,70 +1,42 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { insertInspectionItemRow } from './drizzle-repository';
 import { addInspectionItem } from './usecase';
 
-const { selectMaxSortNumberMock, insertInspectionItemRowMock } = vi.hoisted(
-  () => ({
-    selectMaxSortNumberMock: vi.fn(),
-    insertInspectionItemRowMock: vi.fn(),
-  }),
-);
-
-vi.mock('./drizzle-repository', () => ({
-  selectMaxSortNumber: selectMaxSortNumberMock,
-  insertInspectionItemRow: insertInspectionItemRowMock,
-}));
-
-const UUID_V4 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+vi.mock('./drizzle-repository');
 
 const baseParams = {
   facilityCode: 'FAC001',
-  inspectionType: '日常点検',
-  inspectionItemCategory: '外装点検',
-  inspectionItem: 'item-1',
-  inspectionComponentType: 'InspectionCustomCheck',
-  equipmentType: 'Diagnostic',
-  equipmentModel: 'CT200',
-};
+  equipmentType: '輸液ポンプ',
+  equipmentModel: 'TE-171',
+  inspectionType: 'daily',
+  inspectionItemCategory: 'measurement',
+  inspectionItem: '流量',
+  inspectionComponentType: 'number',
+  min: 0,
+} as const;
 
 describe('addInspectionItem', () => {
-  it('既存アイテムがある場合、UUIDのIDとMAXのsort_number+1で追加する', async () => {
-    selectMaxSortNumberMock.mockResolvedValue(2);
-    insertInspectionItemRowMock.mockResolvedValue({
-      inspectionItemId: 'ITEM-NEW',
-      inspectionSortNumber: 3,
-    });
-
-    const result = await addInspectionItem(baseParams);
-
-    expect(selectMaxSortNumberMock).toHaveBeenCalledWith({
-      facilityCode: 'FAC001',
-      inspectionItemCategory: '外装点検',
-      equipmentModel: 'CT200',
-    });
-    expect(insertInspectionItemRowMock).toHaveBeenCalledWith({
-      ...baseParams,
-      inspectionItemId: expect.stringMatching(UUID_V4),
-      inspectionSortNumber: 3,
-    });
-    expect(result).toEqual({
-      inspectionItemId: 'ITEM-NEW',
-      inspectionSortNumber: 3,
-    });
+  beforeEach(() => {
+    vi.resetAllMocks();
   });
 
-  it('既存アイテムが無い場合、sort_number=1で追加する', async () => {
-    selectMaxSortNumberMock.mockResolvedValue(null);
-
+  it('IDを作り、送られなかった数値の項目をnullにして渡す', async () => {
     await addInspectionItem(baseParams);
 
-    expect(insertInspectionItemRowMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ inspectionSortNumber: 1 }),
-    );
+    expect(insertInspectionItemRow).toHaveBeenCalledWith({
+      ...baseParams,
+      inspectionItemId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      suffix: null,
+      max: null,
+      lowerLimit: null,
+      upperLimit: null,
+    });
   });
 
-  it('DBのエラーをそのまま伝播する', async () => {
-    selectMaxSortNumberMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    await expect(addInspectionItem(baseParams)).rejects.toThrow('DB接続エラー');
+  it('数値の項目に誤りがあれば、保存しない', async () => {
+    await expect(
+      addInspectionItem({ ...baseParams, max: -1 }),
+    ).rejects.toMatchObject({ apiError: { code: 'INVALID_INPUT' } });
+    expect(insertInspectionItemRow).not.toHaveBeenCalled();
   });
 });

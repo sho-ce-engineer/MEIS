@@ -17,7 +17,13 @@ const startInspection = () => {
       inspectionItemId: 'item-a',
       inspectionItem: '外観',
       inspectionItemDescription: '破損がないこと',
-      inspectionComponentType: 'InspectionCustomCheck',
+      inspectionItemCategory: 'exterior',
+      inspectionComponentType: 'check',
+      suffix: null,
+      min: null,
+      max: null,
+      lowerLimit: null,
+      upperLimit: null,
     },
   ];
   entry.inputResult.value['item-a'] = true;

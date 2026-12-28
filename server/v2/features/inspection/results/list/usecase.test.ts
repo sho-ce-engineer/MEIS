@@ -32,7 +32,7 @@ describe('listInspectionResults', () => {
       inspectionDate: '2026-09-13T15:00:00.000Z',
       userId: 'USER001',
       userName: 'テストユーザー',
-      inspectionType: '定期点検',
+      inspectionType: 'periodic' as const,
       inspectionResults: {
         ITEM001: { resultId: 'R001', result: '正常', notes: null },
       },

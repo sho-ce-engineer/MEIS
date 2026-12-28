@@ -37,8 +37,8 @@ test('点検を保存すると、履歴に結果が出る', async ({
     inspectionItemId: `${facilityCode}-2`,
     facilityCode,
     inspectionItem: '流量',
-    inspectionItemCategory: '実測点検',
-    inspectionComponentType: 'InspectionCustomNumber',
+    inspectionItemCategory: 'measurement',
+    inspectionComponentType: 'number',
     suffix: 'mL/h',
   });
 
