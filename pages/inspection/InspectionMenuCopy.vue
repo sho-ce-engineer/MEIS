@@ -196,7 +196,7 @@ const fetchEquipmentTypes = async () => {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/types',
       // 使わなくなった機器の点検項目も、複製元に選べるようにする
-      { query: { equipmentStatus: ['active', 'inactive'] } },
+      { query: { equipmentIsActive: [true, false] } },
     );
     equipmentTypes.value = response.items;
   } catch (error) {
@@ -223,7 +223,7 @@ const fetchEquipmentModels = async () => {
       {
         query: {
           equipmentType: selectedEquipmentType.value,
-          equipmentStatus: ['active', 'inactive'],
+          equipmentIsActive: [true, false],
         },
       },
     );

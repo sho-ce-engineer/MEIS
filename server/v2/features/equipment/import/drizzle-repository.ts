@@ -9,7 +9,7 @@ export interface NewEquipmentRow {
   equipmentSerialNumber?: string | null;
   equipmentType?: string | null;
   acquisitionDate?: string | null;
-  equipmentStatus?: string | null;
+  equipmentIsActive?: boolean;
   equipmentNotes?: string | null;
   equipmentMaintenanceContract?: string | null;
   equipmentStorageLocation?: string | null;

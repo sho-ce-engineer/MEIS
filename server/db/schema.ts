@@ -205,9 +205,7 @@ export const equipmentLedger = pgTable(
       withTimezone: true,
       mode: 'string',
     }),
-    equipmentStatus: varchar('equipment_status', { length: 50 }).default(
-      'active',
-    ),
+    equipmentIsActive: boolean('equipment_is_active').default(true).notNull(),
     equipmentNotes: text('equipment_notes'),
     createdAt: timestamp('created_at', {
       withTimezone: true,

@@ -25,7 +25,7 @@ export const equipmentFieldsSchema = z.object({
   equipmentSerialNumber: optionalTextSchema,
   equipmentType: optionalTextSchema,
   acquisitionDate: acquisitionDateSchema,
-  equipmentStatus: optionalTextSchema,
+  equipmentIsActive: z.boolean().optional(),
   equipmentNotes: optionalTextSchema,
   equipmentMaintenanceContract: optionalTextSchema,
   equipmentStorageLocation: optionalTextSchema,

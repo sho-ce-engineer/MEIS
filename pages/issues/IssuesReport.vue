@@ -13,7 +13,7 @@
           @click="
             {
               ((filterCriteriaDialog = true),
-                fetchEquipmentIdItems(['active', 'inactive']));
+                fetchEquipmentIdItems([true, false]));
             }
           "
           >絞り込み</v-btn
@@ -111,7 +111,7 @@
           prepend-icon="mdi-plus"
           @click="
             {
-              ((issuesReportDialog = true), fetchEquipmentIdItems(['active']));
+              ((issuesReportDialog = true), fetchEquipmentIdItems([true]));
             }
           "
         >
@@ -501,14 +501,12 @@ const sortbyReportedDate = (date: Date | undefined) => {
 
 //機器IDのオートコンプリート
 const equipmentIdItems = ref<string[]>([]);
-const fetchEquipmentIdItems = async (
-  equipmentStatus: ('active' | 'inactive')[],
-) => {
+const fetchEquipmentIdItems = async (equipmentIsActive: boolean[]) => {
   loading.value = true;
   try {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/ids',
-      { query: { equipmentStatus } },
+      { query: { equipmentIsActive } },
     );
     equipmentIdItems.value = response.items;
   } catch (error) {

@@ -20,7 +20,7 @@ export const selectEquipmentRow = async ({
       equipmentSerialNumber: equipmentLedger.equipmentSerialNumber,
       equipmentType: equipmentLedger.equipmentType,
       acquisitionDate: equipmentLedger.acquisitionDate,
-      equipmentStatus: equipmentLedger.equipmentStatus,
+      equipmentIsActive: equipmentLedger.equipmentIsActive,
       equipmentNotes: equipmentLedger.equipmentNotes,
       equipmentMaintenanceContract:
         equipmentLedger.equipmentMaintenanceContract,
