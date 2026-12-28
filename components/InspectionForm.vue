@@ -116,7 +116,7 @@
       :key="category"
       class="mt-5"
       prepend-icon="mdi-progress-wrench"
-      :title="category"
+      :title="INSPECTION_ITEM_CATEGORY_LABELS[category]"
     >
       <v-divider></v-divider>
       <v-list>
@@ -124,8 +124,10 @@
           <component
             :is="getComponent(item.inspectionComponentType)"
             :inspection-item="item.inspectionItem"
-            :inspection-item-description="item.inspectionItemDescription"
-            :suffix="item.suffix"
+            :inspection-item-description="
+              item.inspectionItemDescription ?? undefined
+            "
+            :suffix="item.suffix ?? undefined"
             :min="item.min"
             :max="item.max"
             :lowerLimit="Number(item.lowerLimit)"
@@ -209,6 +211,11 @@ import type {
   EquipmentDetails,
   InspectionItem,
 } from '../composables/useInspectionEntry';
+import type {
+  InspectionComponentType,
+  InspectionItemCategory,
+  InspectionType,
+} from '../types/inspection';
 
 // Props
 const props = defineProps({
@@ -217,7 +224,7 @@ const props = defineProps({
     type: Array as PropType<{ id: string; name: string }[]>,
     required: true,
   },
-  inspectionType: String,
+  inspectionType: String as PropType<InspectionType>,
   suffix: String,
   min: Number,
   max: Number,
@@ -329,11 +336,10 @@ const fetchInspectionItems = async () => {
   const isSameEquipment = trackEquipment();
   loading.value = true;
   try {
-    const response = await $fetch<InspectionItem[]>(
-      '/api/v2/inspection/items/list',
+    const response = await $fetch<{ items: InspectionItem[] }>(
+      '/api/v2/inspection/items',
       {
-        method: 'POST',
-        body: {
+        query: {
           equipmentModel: equipment.value?.equipmentModel,
           inspectionType: props.inspectionType,
         },
@@ -341,13 +347,17 @@ const fetchInspectionItems = async () => {
     );
 
     if (!isSameEquipment()) return;
-    inspectionItems.value = response;
+    if (response.items.length === 0) {
+      Alert('alert', '点検項目が見つかりません。', 'error');
+      return;
+    }
+    inspectionItems.value = response.items;
   } catch (error) {
     if (!isSameEquipment()) return;
     console.error('[InspectionForm] Error fetching inspection items:', error);
     Alert(
       'alert',
-      getApiErrorMessage(error, '点検項目が見つかりません。'),
+      getApiErrorMessage(error, '点検項目の取得中にエラーが発生しました。'),
       'error',
     );
   } finally {
@@ -360,23 +370,22 @@ const groupedInspectionItems = computed(() => {
   if (!inspectionItems.value) return {};
   return inspectionItems.value.reduce(
     (group, item) => {
-      const category = item.inspectionItemCategory || 'その他';
-      if (!group[category]) group[category] = [];
-      group[category].push(item);
+      const category = item.inspectionItemCategory;
+      group[category] = [...(group[category] ?? []), item];
       return group;
     },
-    {} as Record<string, InspectionItem[]>,
+    {} as Partial<Record<InspectionItemCategory, InspectionItem[]>>,
   );
 });
 
 //Componentの動的読み込み
-const getComponent = (type: string) => {
+const getComponent = (type: InspectionComponentType | null) => {
   switch (type) {
-    case 'InspectionCustomNumber':
+    case 'number':
       return InspectionCustomNumber;
-    case 'InspectionCustomCheck':
+    case 'check':
       return InspectionCustomCheck;
-    case 'InspectionCustomDate':
+    case 'date':
       return InspectionCustomDate;
     default:
       return null; // デフォルトは null または他のコンポーネント
@@ -402,7 +411,7 @@ const handleNotesFieldValue = (inspectionItemId: string, value: string) => {
 const setAllItemsTrue = () => {
   Object.values(groupedInspectionItems.value).forEach((items) => {
     items.forEach((item) => {
-      if (item.inspectionComponentType === 'InspectionCustomCheck') {
+      if (item.inspectionComponentType === 'check') {
         inputResult.value[item.inspectionItemId] = true;
       }
     });

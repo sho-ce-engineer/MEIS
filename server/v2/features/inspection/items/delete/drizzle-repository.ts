@@ -1,22 +1,20 @@
-import { and, eq } from 'drizzle-orm';
 import { getDb } from '~/server/db';
-import { inspectionItems } from '~/server/db/schema';
+import {
+  type InspectionItemKey,
+  lockInspectionItems,
+  retireInspectionItemRow,
+  selectActiveInspectionItemRowForUpdate,
+} from '../drizzle-shared-repository';
 
-export interface DeleteInspectionItemRowParams {
-  facilityCode: string;
-  inspectionItemId: string;
-}
+export type DeleteInspectionItemRowParams = InspectionItemKey;
 
-export async function deleteInspectionItemRow({
-  facilityCode,
-  inspectionItemId,
-}: DeleteInspectionItemRowParams) {
-  await getDb()
-    .delete(inspectionItems)
-    .where(
-      and(
-        eq(inspectionItems.facilityCode, facilityCode),
-        eq(inspectionItems.inspectionItemId, inspectionItemId),
-      ),
-    );
-}
+export const deleteInspectionItemRow = async (
+  params: DeleteInspectionItemRowParams,
+) =>
+  await getDb().transaction(async (tx) => {
+    await lockInspectionItems(tx, params.facilityCode);
+    const row = await selectActiveInspectionItemRowForUpdate(tx, params);
+    if (!row) return 'not_found';
+
+    return await retireInspectionItemRow(tx, params);
+  });

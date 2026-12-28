@@ -1,88 +1,32 @@
-import { and, eq, max } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
-import { type NumericValue, toNumericColumn } from '../lib/to-numeric-column';
+import {
+  inspectionItemColumns,
+  lockInspectionItems,
+  selectLastSortNumbers,
+} from '../drizzle-shared-repository';
+import type { AddInspectionItemRequest } from './request-schema';
 
-export interface SelectMaxSortNumberParams {
-  facilityCode: string;
-  inspectionItemCategory: string;
-  equipmentModel: string;
-}
-
-export async function selectMaxSortNumber({
-  facilityCode,
-  inspectionItemCategory,
-  equipmentModel,
-}: SelectMaxSortNumberParams) {
-  const [row] = await getDb()
-    .select({ maxSortNumber: max(inspectionItems.inspectionSortNumber) })
-    .from(inspectionItems)
-    .where(
-      and(
-        eq(inspectionItems.inspectionItemCategory, inspectionItemCategory),
-        eq(inspectionItems.equipmentModel, equipmentModel),
-        eq(inspectionItems.facilityCode, facilityCode),
-      ),
-    );
-
-  return row?.maxSortNumber ?? null;
-}
-
-export interface InsertInspectionItemRowParams {
+export type InsertInspectionItemRowParams = AddInspectionItemRequest & {
   facilityCode: string;
   inspectionItemId: string;
-  inspectionType: string;
-  inspectionItemCategory: string;
-  inspectionItem: string;
-  inspectionItemDescription?: string;
-  inspectionComponentType: string;
-  equipmentType: string;
-  equipmentModel: string;
-  inspectionSortNumber: number;
-  min?: NumericValue;
-  max?: NumericValue;
-  suffix?: string;
-  lowerLimit?: NumericValue;
-  upperLimit?: NumericValue;
-}
+};
 
-export async function insertInspectionItemRow({
-  facilityCode,
-  inspectionItemId,
-  inspectionType,
-  inspectionItemCategory,
-  inspectionItem,
-  inspectionItemDescription,
-  inspectionComponentType,
-  equipmentType,
-  equipmentModel,
-  inspectionSortNumber,
-  min,
-  max: maxValue,
-  suffix,
-  lowerLimit,
-  upperLimit,
-}: InsertInspectionItemRowParams) {
-  const [row] = await getDb()
-    .insert(inspectionItems)
-    .values({
-      inspectionItemId,
-      inspectionType,
-      inspectionItemCategory,
-      inspectionItem,
-      inspectionItemDescription,
-      inspectionComponentType,
-      facilityCode,
-      equipmentType,
-      equipmentModel,
-      inspectionSortNumber,
-      min: toNumericColumn(min),
-      max: toNumericColumn(maxValue),
-      suffix,
-      lowerlimit: toNumericColumn(lowerLimit),
-      upperlimit: toNumericColumn(upperLimit),
-    })
-    .returning();
+/** 同じ型番・点検の種類・区分の末尾に追加する */
+export const insertInspectionItemRow = async (
+  params: InsertInspectionItemRowParams,
+) =>
+  await getDb().transaction(async (tx) => {
+    await lockInspectionItems(tx, params.facilityCode);
+    const lastSortNumbers = await selectLastSortNumbers(tx, params);
 
-  return row;
-}
+    const [row] = await tx
+      .insert(inspectionItems)
+      .values({
+        ...params,
+        inspectionSortNumber:
+          (lastSortNumbers.get(params.inspectionItemCategory) ?? 0) + 1,
+      })
+      .returning(inspectionItemColumns);
+    return row;
+  });

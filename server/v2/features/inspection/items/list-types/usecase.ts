@@ -1,10 +1,12 @@
 import {
-  type SelectInspectionTypeRowsParams,
-  selectInspectionTypeRows,
+  type SelectInspectionTypesParams,
+  selectInspectionTypes,
 } from './drizzle-repository';
 
-export type ListInspectionTypesParams = SelectInspectionTypeRowsParams;
+export type ListInspectionTypesParams = SelectInspectionTypesParams;
 
-export async function listInspectionTypes(params: ListInspectionTypesParams) {
-  return await selectInspectionTypeRows(params);
-}
+export const listInspectionTypes = async (
+  params: ListInspectionTypesParams,
+) => ({
+  items: await selectInspectionTypes(params),
+});

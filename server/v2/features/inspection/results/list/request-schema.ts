@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INSPECTION_TYPES } from '../../lib/inspection-values';
 
 export const listInspectionResultsRequestSchema = z.object({
   page: z.number().int().min(1).default(1),
@@ -14,7 +15,7 @@ export const listInspectionResultsRequestSchema = z.object({
     ])
     .default('inspectionDate'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
-  inspectionType: z.string().optional(),
+  inspectionType: z.enum(INSPECTION_TYPES).optional(),
   filterCriteria: z
     .object({
       equipmentId: z.string().optional(),

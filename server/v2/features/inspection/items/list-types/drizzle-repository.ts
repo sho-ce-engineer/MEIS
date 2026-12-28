@@ -1,25 +1,27 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
 
-export interface SelectInspectionTypeRowsParams {
+export interface SelectInspectionTypesParams {
   facilityCode: string;
   equipmentModel: string;
 }
 
-export async function selectInspectionTypeRows({
+export const selectInspectionTypes = async ({
   facilityCode,
   equipmentModel,
-}: SelectInspectionTypeRowsParams) {
+}: SelectInspectionTypesParams) => {
   const rows = await getDb()
     .selectDistinct({ inspectionType: inspectionItems.inspectionType })
     .from(inspectionItems)
     .where(
       and(
-        eq(inspectionItems.equipmentModel, equipmentModel),
         eq(inspectionItems.facilityCode, facilityCode),
+        eq(inspectionItems.equipmentModel, equipmentModel),
+        isNull(inspectionItems.deletedAt),
       ),
-    );
+    )
+    .orderBy(asc(inspectionItems.inspectionType));
 
-  return rows;
-}
+  return rows.map(({ inspectionType }) => inspectionType);
+};

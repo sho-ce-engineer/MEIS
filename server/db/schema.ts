@@ -12,6 +12,11 @@ import {
   unique,
   varchar,
 } from 'drizzle-orm/pg-core';
+import type {
+  InspectionComponentType,
+  InspectionItemCategory,
+  InspectionType,
+} from '~/types/inspection';
 
 export const facilities = pgTable(
   'facilities',
@@ -90,15 +95,18 @@ export const inspectionItems = pgTable(
     inspectionItemDescription: text('inspection_item_description'),
     inspectionComponentType: varchar('inspection_component_type', {
       length: 50,
-    }),
+    }).$type<InspectionComponentType>(),
     inspectionSortNumber: integer('inspection_sort_number'),
-    inspectionItemCategory: text('inspection_item_category').notNull(),
-    inspectionType: text('inspection_type').notNull(),
-    min: numeric(),
-    max: numeric(),
+    inspectionItemCategory: text('inspection_item_category')
+      .$type<InspectionItemCategory>()
+      .notNull(),
+    inspectionType: text('inspection_type').$type<InspectionType>().notNull(),
+    min: numeric({ mode: 'number' }),
+    max: numeric({ mode: 'number' }),
     suffix: varchar({ length: 255 }),
-    lowerlimit: numeric(),
-    upperlimit: numeric(),
+    lowerLimit: numeric('lowerlimit', { mode: 'number' }),
+    upperLimit: numeric('upperlimit', { mode: 'number' }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => [
     foreignKey({

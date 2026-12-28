@@ -6,6 +6,7 @@ import {
   inspectionResults,
   users,
 } from '~/server/db/schema';
+import type { InspectionType } from '~/types/inspection';
 
 const sortColumnMap = {
   inspectionDate: inspectionResults.inspectionDate,
@@ -33,7 +34,7 @@ export interface SelectInspectionResultRowsParams {
   itemsPerPage: number;
   sortRow: SortRow;
   sortOrder: SortOrder;
-  inspectionType?: string;
+  inspectionType?: InspectionType;
   filterCriteria: FilterCriteria;
 }
 
