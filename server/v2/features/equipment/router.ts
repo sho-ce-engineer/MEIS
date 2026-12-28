@@ -10,10 +10,10 @@ import {
   createSampleLedgerReadStream,
   sampleLedgerFileExists,
 } from './download-sample/usecase';
-import { getEquipmentRequestSchema } from './get/request-schema';
 import { getEquipment } from './get/usecase';
 import { importEquipmentRequestSchema } from './import/request-schema';
 import { importEquipment } from './import/usecase';
+import { listCandidatesRequestSchema } from './lib/list-candidates-request-schema';
 import { listEquipmentRequestSchema } from './list/request-schema';
 import {
   type FilterCriteria,
@@ -79,36 +79,13 @@ const app = new Hono<{ Variables: Variables }>()
       }
     },
   )
-  .post(
-    '/details',
-    zValidator('json', getEquipmentRequestSchema),
-    async (c) => {
-      const facilityCode = c.get('facilityCode');
-      const { equipmentId } = c.req.valid('json');
-
-      let result: Awaited<ReturnType<typeof getEquipment>>;
-
-      try {
-        result = await getEquipment({ facilityCode, equipmentId });
-      } catch (error) {
-        console.error(
-          '[equipment/get]Error fetching Equipment Details:',
-          error,
-        );
-        throw new HTTPException(500, {
-          message: '機器詳細の取得中にサーバーエラーが発生しました。',
-        });
-      }
-
-      if (!result) {
-        throw new HTTPException(404, {
-          message: '該当するデータが見つかりませんでした。',
-        });
-      }
-
-      return c.json(result);
-    },
-  )
+  .get('/id/:equipmentId', async (c) => {
+    const result = await getEquipment({
+      facilityCode: c.get('facilityCode'),
+      equipmentId: c.req.param('equipmentId'),
+    });
+    return c.json(result);
+  })
   .post('/add', zValidator('json', addEquipmentRequestSchema), async (c) => {
     const facilityCode = c.get('facilityCode');
     const equipment = c.req.valid('json');
@@ -185,93 +162,46 @@ const app = new Hono<{ Variables: Variables }>()
       return c.body(null, 204);
     },
   )
-  .get('/types', async (c) => {
-    const facilityCode = c.get('facilityCode');
-
-    try {
-      const result = await listEquipmentTypes({
-        facilityCode,
-      });
-      return c.json(result);
-    } catch (error) {
-      console.error(
-        '[equipment/list-types]Error fetching Equipment Types:',
-        error,
-      );
-      throw new HTTPException(500, {
-        message: 'サーバーエラーが発生しました',
-      });
-    }
+  .get('/ids', zValidator('query', listCandidatesRequestSchema), async (c) => {
+    const result = await listEquipmentIds({
+      ...c.req.valid('query'),
+      facilityCode: c.get('facilityCode'),
+    });
+    return c.json(result);
   })
-  .get('/manufacturer', async (c) => {
-    const facilityCode = c.get('facilityCode');
-
-    try {
-      const result = await listEquipmentManufacturers({ facilityCode });
-      return c.json(result);
-    } catch (error) {
-      console.error(
-        '[equipment/list-manufacturers]Error fetching Equipment Manufacturer:',
-        error,
-      );
-      throw new HTTPException(500, {
-        message: 'サーバーエラーが発生しました',
-      });
-    }
-  })
-  .post(
-    '/models',
-    zValidator('json', listEquipmentModelsRequestSchema),
+  .get(
+    '/types',
+    zValidator('query', listCandidatesRequestSchema),
     async (c) => {
-      const facilityCode = c.get('facilityCode');
-      const { equipmentType } = c.req.valid('json');
-
-      let result: Awaited<ReturnType<typeof listEquipmentModels>>;
-
-      try {
-        result = await listEquipmentModels({
-          facilityCode,
-          equipmentType,
-        });
-      } catch (error) {
-        console.error(
-          '[equipment/list-models]Error fetching Equipment Models:',
-          error,
-        );
-        throw new HTTPException(500, {
-          message: '機器型番の取得中にサーバーエラーが発生しました。',
-        });
-      }
-      if (result.length === 0) {
-        throw new HTTPException(404, {
-          message: '機器型番が見つかりません。登録を確認してください。',
-        });
-      }
+      const result = await listEquipmentTypes({
+        ...c.req.valid('query'),
+        facilityCode: c.get('facilityCode'),
+      });
       return c.json(result);
     },
   )
-  .get('/id', async (c) => {
-    const facilityCode = c.get('facilityCode');
-
-    let result: Awaited<ReturnType<typeof listEquipmentIds>>;
-
-    try {
-      result = await listEquipmentIds({ facilityCode });
-    } catch (error) {
-      console.error('[equipment/list-ids]Error fetching Equipment Id:', error);
-      throw new HTTPException(500, {
-        message: 'サーバーエラーが発生しました',
+  .get(
+    '/manufacturers',
+    zValidator('query', listCandidatesRequestSchema),
+    async (c) => {
+      const result = await listEquipmentManufacturers({
+        ...c.req.valid('query'),
+        facilityCode: c.get('facilityCode'),
       });
-    }
-
-    if (result.length === 0) {
-      throw new HTTPException(404, {
-        message: '機器が見つかりません',
+      return c.json(result);
+    },
+  )
+  .get(
+    '/models',
+    zValidator('query', listEquipmentModelsRequestSchema),
+    async (c) => {
+      const result = await listEquipmentModels({
+        ...c.req.valid('query'),
+        facilityCode: c.get('facilityCode'),
       });
-    }
-
-    return c.json(result.map((row) => row.equipmentId));
-  })
+      return c.json(result);
+    },
+  )
   .get('/download-sample-xlsx-ledger', async (c) => {
     const fileName = 'sample.xlsx';
 

@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { listCandidatesRequestSchema } from '../lib/list-candidates-request-schema';
 
-export const listEquipmentModelsRequestSchema = z.object({
-  equipmentType: z.string().min(1),
-});
+export const listEquipmentModelsRequestSchema =
+  listCandidatesRequestSchema.extend({
+    equipmentType: z.string().min(1),
+  });
