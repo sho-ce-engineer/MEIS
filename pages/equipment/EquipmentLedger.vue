@@ -490,10 +490,12 @@ const equipmentIdItems = ref<string[]>([]);
 const fetchEquipmentIdItems = async () => {
   loading.value = true;
   try {
-    const response = await $fetch<string[]>('/api/v2/equipment/id', {
-      method: 'GET',
-    });
-    equipmentIdItems.value = response;
+    const response = await $fetch<{ items: string[] }>(
+      '/api/v2/equipment/ids',
+      // 使わなくなった機器も絞り込めるように、候補に含める
+      { query: { equipmentStatus: ['active', 'inactive'] } },
+    );
+    equipmentIdItems.value = response.items;
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
@@ -512,11 +514,12 @@ const equipmentTypeItems = ref<string[]>([]);
 const fetchEquipmentTypes = async () => {
   loading.value = true;
   try {
-    const response = await $fetch<{ equipmentType: string }[]>(
+    const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/types',
-      { method: 'GET' },
+      // 使わなくなった機器も絞り込めるように、候補に含める
+      { query: { equipmentStatus: ['active', 'inactive'] } },
     );
-    equipmentTypeItems.value = response.map((item) => item.equipmentType);
+    equipmentTypeItems.value = response.items;
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
@@ -535,13 +538,12 @@ const equipmentManufacturerItems = ref<string[]>([]);
 const fetchEquipmentManufacture = async () => {
   loading.value = true;
   try {
-    const response = await $fetch<{ equipmentManufacturer: string }[]>(
-      '/api/v2/equipment/manufacturer',
-      { method: 'GET' },
+    const response = await $fetch<{ items: string[] }>(
+      '/api/v2/equipment/manufacturers',
+      // 使わなくなった機器も絞り込めるように、候補に含める
+      { query: { equipmentStatus: ['active', 'inactive'] } },
     );
-    equipmentManufacturerItems.value = response.map(
-      (item) => item.equipmentManufacturer,
-    );
+    equipmentManufacturerItems.value = response.items;
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,

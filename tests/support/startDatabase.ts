@@ -9,6 +9,39 @@ export interface TestDatabase {
   stop: () => Promise<void>;
 }
 
+interface MessageQueue {
+  enqueue(
+    handlerId: number,
+    message: Uint8Array,
+    onData: (data: Uint8Array) => void,
+  ): Promise<number>;
+}
+
+/** 値を渡す問い合わせのうち、Syncより前のメッセージ（Parse・Bind・Close・Describe・Execute） */
+const UNFINISHED_MESSAGES = new Set([...'PBCDE'].map((c) => c.charCodeAt(0)));
+
+/**
+ * PGliteは1つのセッションをすべての接続で共有し、pglite-socketはメッセージを1つずつ
+ * 順番に処理する。そのままだと、ある接続のParseとBindの間に別の接続のParseが入り、
+ * 問い合わせが入れ替わる。Syncまでをためて、1回分をまとめて処理させる。
+ */
+const keepQueriesTogether = (server: PGLiteSocketServer) => {
+  // biome-ignore lint/complexity/useLiteralKeys: privateのため、この書き方でだけ読める
+  const queue: MessageQueue = server['queryQueue'];
+  const enqueue = queue.enqueue.bind(queue);
+  const unfinished = new Map<number, Uint8Array[]>();
+
+  queue.enqueue = async (handlerId, message, onData) => {
+    const messages = [...(unfinished.get(handlerId) ?? []), message];
+    if (UNFINISHED_MESSAGES.has(message[0] ?? 0)) {
+      unfinished.set(handlerId, messages);
+      return 0;
+    }
+    unfinished.delete(handlerId);
+    return enqueue(handlerId, Buffer.concat(messages), onData);
+  };
+};
+
 /** 空のDBを、アプリが pg で普通につなげる形で起動する。portを省くと空きポートを使う */
 export const startDatabase = async (port = 0): Promise<TestDatabase> => {
   const client = await createDatabase();
@@ -18,6 +51,7 @@ export const startDatabase = async (port = 0): Promise<TestDatabase> => {
     port,
     maxConnections: 20,
   });
+  keepQueriesTogether(server);
   await server.start();
 
   return {
