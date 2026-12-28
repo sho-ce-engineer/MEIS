@@ -85,8 +85,8 @@
       >
         <template #item.userRole="{ item }">
           <v-select
-            v-model="item.userRole"
-            @update:modelValue="updateUserRole(item.userId, item.userRole)"
+            :model-value="item.userRole"
+            @update:modelValue="updateUserRole(item, $event)"
             :items="['admin', 'general']"
             dense
             hide-details
@@ -204,13 +204,7 @@ const loadItems = async (
       items: FacilityMemberItem[];
       total: number;
     }>('/api/v2/settings/users', {
-      method: 'POST',
-      body: {
-        page,
-        itemsPerPage,
-        sortRow: sortKey,
-        sortOrder,
-      },
+      query: { page, itemsPerPage, sortBy: sortKey, sortOrder },
     });
 
     facilityMemberItems.value = response.items;
@@ -247,15 +241,13 @@ const handleUpdateOptions = (options: {
 };
 
 // ユーザー権限を更新
-const updateUserRole = async (userId: string, newRole: string) => {
+const updateUserRole = async (member: FacilityMemberItem, newRole: string) => {
   try {
-    await $fetch('/api/v2/settings/role', {
-      method: 'PUT',
-      body: {
-        newUserRole: newRole,
-        targetUserId: userId,
-      },
-    });
+    const updated = await $fetch<FacilityMemberItem>(
+      `/api/v2/settings/users/${encodeURIComponent(member.userId)}/role`,
+      { method: 'PUT', body: { userRole: newRole } },
+    );
+    member.userRole = updated.userRole;
     alertMessage.value = `対象ユーザーの権限が更新されました。`;
     alertType.value = 'success';
     showAlert.value = true;

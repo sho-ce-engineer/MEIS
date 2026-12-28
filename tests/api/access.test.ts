@@ -7,15 +7,15 @@ const { db, request } = await startApi();
 beforeEach(() => addTwoFacilities(db));
 
 const adminRoutes = [
-  ['POST', '/settings/users'],
-  ['PUT', '/settings/role'],
+  ['GET', '/settings/users'],
+  ['PUT', '/settings/users/:userId/role'],
   ['DELETE', '/settings/user'],
   ['POST', '/settings/invitations'],
 ] as const;
 
 const routes = [
   ...adminRoutes,
-  ['PATCH', '/settings/user-data'],
+  ['PATCH', '/settings/profile'],
   ['POST', '/equipment/ledger'],
   ['GET', '/equipment/id/ME-001'],
   ['POST', '/equipment/add'],

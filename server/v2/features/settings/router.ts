@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { DatabaseError, DrizzleQueryError } from '~/server/db';
 import type { Variables } from '~/server/v2/auth/middleware';
 import { requireAdmin } from '~/server/v2/auth/require-admin';
 import { zValidator } from '~/server/v2/lib/z-validator';
@@ -9,87 +8,38 @@ import { deleteUser } from './delete-user/usecase';
 import { inviteUserRequestSchema } from './invite-user/request-schema';
 import { inviteUser } from './invite-user/usecase';
 import { listUsersRequestSchema } from './list-users/request-schema';
-import { listUsers, type SortOrder, type SortRow } from './list-users/usecase';
+import { listUsers } from './list-users/usecase';
 import { updateProfileRequestSchema } from './update-profile/request-schema';
 import { updateProfile } from './update-profile/usecase';
 import { updateUserRoleRequestSchema } from './update-user-role/request-schema';
 import { updateUserRole } from './update-user-role/usecase';
 
-const ALLOWED_SORT_KEYS: SortRow[] = ['userName', 'userRole'];
-
 const app = new Hono<{ Variables: Variables }>()
   //admin
-  .post(
+  .get(
     '/users',
     requireAdmin,
-    zValidator('json', listUsersRequestSchema),
-    async (c) => {
-      const facilityCode = c.get('facilityCode');
-      const {
-        page = 1,
-        itemsPerPage = 10,
-        sortRow,
-        sortOrder,
-      } = c.req.valid('json');
-
-      const sortByKey = ALLOWED_SORT_KEYS.includes(sortRow as SortRow)
-        ? (sortRow as SortRow)
-        : 'userName';
-      const sortOrderValue: SortOrder =
-        sortOrder === 'asc' || sortOrder === 'desc' ? sortOrder : 'asc';
-
-      try {
-        const result = await listUsers({
-          facilityCode,
-          page,
-          itemsPerPage,
-          sortRow: sortByKey,
-          sortOrder: sortOrderValue,
-        });
-
-        return c.json(result);
-      } catch (error) {
-        console.error('[settings/users]Error executing query:', error);
-        throw new HTTPException(500, {
-          message: 'データの取得に失敗しました。',
-        });
-      }
-    },
+    zValidator('query', listUsersRequestSchema),
+    async (c) =>
+      c.json(
+        await listUsers({
+          facilityCode: c.get('facilityCode'),
+          ...c.req.valid('query'),
+        }),
+      ),
   )
   .put(
-    '/role',
+    '/users/:userId/role',
     requireAdmin,
     zValidator('json', updateUserRoleRequestSchema),
-    async (c) => {
-      const facilityCode = c.get('facilityCode');
-      const { newUserRole, targetUserId } = c.req.valid('json');
-
-      let result: Awaited<ReturnType<typeof updateUserRole>>;
-
-      try {
-        result = await updateUserRole({
-          facilityCode,
-          newUserRole,
-          targetUserId,
-        });
-      } catch (error) {
-        console.error(
-          '[settings/role]Error occurred while changing User Role:',
-          error,
-        );
-        throw new HTTPException(500, {
-          message: 'サーバーエラーが発生しました。',
-        });
-      }
-
-      if (!result) {
-        throw new HTTPException(404, {
-          message: 'Record not found or no changes made',
-        });
-      }
-
-      return c.body(null, 204);
-    },
+    async (c) =>
+      c.json(
+        await updateUserRole({
+          facilityCode: c.get('facilityCode'),
+          userId: c.req.param('userId'),
+          ...c.req.valid('json'),
+        }),
+      ),
   )
   .delete(
     '/user',
@@ -158,50 +108,16 @@ const app = new Hono<{ Variables: Variables }>()
   )
   //general
   .patch(
-    '/user-data',
+    '/profile',
     zValidator('json', updateProfileRequestSchema),
-    async (c) => {
-      const facilityCode = c.get('facilityCode');
-      const userId = c.get('userId');
-
-      const { userName, userEmail, password } = c.req.valid('json');
-      let result: Awaited<ReturnType<typeof updateProfile>>;
-
-      try {
-        result = await updateProfile({
-          userId,
-          facilityCode,
-          userName,
-          userEmail,
-          password,
-        });
-      } catch (error) {
-        if (
-          error instanceof DrizzleQueryError &&
-          error.cause instanceof DatabaseError &&
-          error.cause.code === '23505'
-        ) {
-          throw new HTTPException(409, {
-            message: 'そのメールアドレスはすでに登録されています。',
-          });
-        }
-
-        console.error(
-          '[settings/update]Error occurred while updating user data:',
-          error,
-        );
-        throw new HTTPException(500, {
-          message: 'サーバーエラーが発生しました。',
-        });
-      }
-
-      if (!result) {
-        throw new HTTPException(404, {
-          message: 'Record not found or no changes made',
-        });
-      }
-      return c.body(null, 204);
-    },
+    async (c) =>
+      c.json(
+        await updateProfile({
+          userId: c.get('userId'),
+          facilityCode: c.get('facilityCode'),
+          ...c.req.valid('json'),
+        }),
+      ),
   );
 
 export default app;

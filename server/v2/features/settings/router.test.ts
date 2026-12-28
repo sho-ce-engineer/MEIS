@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DatabaseError, DrizzleQueryError } from '~/server/db';
 import type { Variables } from '~/server/v2/auth/middleware';
 
 process.env.RESEND_API_KEY ??= 'test-resend-api-key';
@@ -51,6 +50,12 @@ vi.mock('./lib/generate-invite-code', () => ({
   generateInviteCode: () => 'test-invite-code',
 }));
 
+const requestJson = (method: string, body: unknown) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
 async function buildAppWithFacilityCode(
   facilityCode: string,
   userId = 'user-1',
@@ -73,91 +78,64 @@ async function buildAppWithFacilityCode(
   return app;
 }
 
-describe('settings router: PUT /role', () => {
-  const validBody = {
-    targetUserId: 'user-1',
-    newUserRole: 'admin',
-  };
-
+describe('settings router: PUT /users/:userId/role', () => {
   beforeEach(() => {
     vi.resetModules();
     updateUserRoleMock.mockReset();
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  it('URLのユーザーの権限を変え、200で変更後のメンバーを返す', async () => {
+    const member = {
+      userId: 'user-2',
+      userName: '山田太郎',
+      userRole: 'admin',
+    };
+    updateUserRoleMock.mockResolvedValue(member);
 
-  it('バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    updateUserRoleMock.mockResolvedValue({
-      userId: 'user-1',
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request(
+      '/settings/users/user-2/role',
+      requestJson('PUT', { userRole: 'admin' }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(member);
+    expect(updateUserRoleMock).toHaveBeenCalledWith({
+      facilityCode: 'FAC001',
+      userId: 'user-2',
       userRole: 'admin',
     });
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/role', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(204);
-    expect(updateUserRoleMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        targetUserId: 'user-1',
-        newUserRole: 'admin',
-        facilityCode: 'FAC001',
-      }),
-    );
   });
 
-  it('該当するレコードが無い場合、404になる', async () => {
-    updateUserRoleMock.mockResolvedValue(undefined);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/role', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(404);
-  });
-
-  it('DBエラーの場合、500になる', async () => {
+  it('予期しないエラーの場合、500でINTERNALを返す', async () => {
     updateUserRoleMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/role', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+    const res = await app.request(
+      '/settings/users/user-2/role',
+      requestJson('PUT', { userRole: 'admin' }),
+    );
 
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
   });
 
-  it('targetUserIdが無い場合、400になる', async () => {
+  it.each([
+    [{}, 'userRole', 'required'],
+    [{ userRole: 'owner' }, 'userRole', 'invalid_value'],
+    [{ userRole: 'admin', userId: 'user-3' }, 'userId', 'not_allowed'],
+  ])('入力が%jの場合、400になり変更しない', async (body, field, reason) => {
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/role', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newUserRole: 'admin' }),
-    });
+    const res = await app.request(
+      '/settings/users/user-2/role',
+      requestJson('PUT', body),
+    );
 
     expect(res.status).toBe(400);
-    expect(updateUserRoleMock).not.toHaveBeenCalled();
-  });
-
-  it('newUserRoleが許可された値でない場合、400になる', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/role', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ targetUserId: 'user-1', newUserRole: 'owner' }),
+    expect(await res.json()).toEqual({
+      code: 'INVALID_INPUT',
+      details: { fields: [{ field, reason }] },
     });
-
-    expect(res.status).toBe(400);
     expect(updateUserRoleMock).not.toHaveBeenCalled();
   });
 });
@@ -238,202 +216,178 @@ describe('settings router: DELETE /user', () => {
   });
 });
 
-describe('settings router: PATCH /user-data', () => {
-  const validBody = {
-    userName: '山田太郎',
-    userEmail: 'yamada@example.com',
-  };
-
+describe('settings router: PATCH /profile', () => {
   beforeEach(() => {
     vi.resetModules();
     updateProfileMock.mockReset();
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    updateProfileMock.mockResolvedValue({
-      userName: '山田太郎',
-      userEmail: 'yamada@example.com',
-    });
+  it('ログイン中の本人の、送った項目だけをusecaseに渡し、200で変更後の情報を返す', async () => {
+    const profile = { userName: '山田太郎', userEmail: 'yamada@example.com' };
+    updateProfileMock.mockResolvedValue(profile);
 
     const app = await buildAppWithFacilityCode('FAC001', 'user-1');
-    const res = await app.request('/settings/user-data', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(204);
-    expect(updateProfileMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: 'user-1',
-        facilityCode: 'FAC001',
+    const res = await app.request(
+      '/settings/profile',
+      requestJson('PATCH', {
         userName: '山田太郎',
-        userEmail: 'yamada@example.com',
+        currentPassword: 'current',
       }),
     );
-  });
 
-  it('該当するレコードが無い場合、404になる', async () => {
-    updateProfileMock.mockResolvedValue(undefined);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/user-data', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(profile);
+    expect(updateProfileMock).toHaveBeenCalledWith({
+      userId: 'user-1',
+      facilityCode: 'FAC001',
+      userName: '山田太郎',
+      currentPassword: 'current',
     });
-
-    expect(res.status).toBe(404);
   });
 
-  it('メールアドレスの一意制約違反（23505）の場合、409になる', async () => {
-    const pgError = new DatabaseError(
-      'duplicate key value violates unique constraint',
-      0,
-      'error',
-    );
-    pgError.code = '23505';
-    updateProfileMock.mockRejectedValue(
-      new DrizzleQueryError('update users...', [], pgError),
-    );
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/user-data', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(409);
-  });
-
-  it('その他のDBエラーの場合、500になる', async () => {
+  it('予期しないエラーの場合、500でINTERNALを返す', async () => {
     updateProfileMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/user-data', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+    const res = await app.request(
+      '/settings/profile',
+      requestJson('PATCH', { userName: '山田', currentPassword: 'current' }),
+    );
 
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
   });
 
-  it('userNameが無い場合、400になる', async () => {
+  it.each([
+    [{ userName: '山田' }, [{ field: 'currentPassword', reason: 'required' }]],
+    [{ currentPassword: 'current' }, []],
+    [
+      { currentPassword: 'current', userName: '' },
+      [{ field: 'userName', reason: 'required' }],
+    ],
+    [
+      { currentPassword: 'current', userEmail: 'not-an-email' },
+      [{ field: 'userEmail', reason: 'invalid_format' }],
+    ],
+    [
+      { currentPassword: 'current', password: 'a'.repeat(7) },
+      [{ field: 'password', reason: 'too_small' }],
+    ],
+    [
+      { currentPassword: 'current', password: 'a'.repeat(73) },
+      [{ field: 'password', reason: 'too_big' }],
+    ],
+    [
+      { currentPassword: 'current', password: 'パスワード12345' },
+      [{ field: 'password', reason: 'invalid_format' }],
+    ],
+    [
+      { currentPassword: 'current', userName: '山田', userRole: 'admin' },
+      [{ field: 'userRole', reason: 'not_allowed' }],
+    ],
+  ])('入力が%jの場合、400になり変更しない', async (body, fields) => {
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/user-data', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userEmail: 'yamada@example.com' }),
-    });
+    const res = await app.request(
+      '/settings/profile',
+      requestJson('PATCH', body),
+    );
 
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: 'INVALID_INPUT',
+      details: { fields },
+    });
     expect(updateProfileMock).not.toHaveBeenCalled();
   });
 
-  it('userEmailが無い場合、400になる', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/user-data', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userName: '山田太郎' }),
-    });
+  it.each([
+    'a'.repeat(8),
+    '!~'.repeat(36),
+  ])('パスワードが%sの場合、受け付ける', async (password) => {
+    updateProfileMock.mockResolvedValue({});
 
-    expect(res.status).toBe(400);
-    expect(updateProfileMock).not.toHaveBeenCalled();
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request(
+      '/settings/profile',
+      requestJson('PATCH', { password, currentPassword: 'current' }),
+    );
+
+    expect(res.status).toBe(200);
   });
 });
 
-describe('settings router: POST /users', () => {
+describe('settings router: GET /users', () => {
   beforeEach(() => {
     vi.resetModules();
     listUsersMock.mockReset();
+    listUsersMock.mockResolvedValue({ items: [], total: 0 });
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('バリデーション成功・DB正常応答の場合、200でitems・totalを返す', async () => {
-    listUsersMock.mockResolvedValue({
+  it('条件を省くと、名前の昇順の1ページ目を10件返す', async () => {
+    const result = {
       items: [{ userId: 'user-1', userName: '山田太郎', userRole: 'admin' }],
       total: 1,
-    });
+    };
+    listUsersMock.mockResolvedValue(result);
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ page: 1, itemsPerPage: 10 }),
-    });
+    const res = await app.request('/settings/users');
 
     expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(result);
+    expect(listUsersMock).toHaveBeenCalledWith({
+      facilityCode: 'FAC001',
+      page: 1,
+      itemsPerPage: 10,
+      sortBy: 'userName',
+      sortOrder: 'asc',
+    });
+  });
+
+  it('クエリ文字列の条件を、数に直してusecaseに渡す', async () => {
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request(
+      '/settings/users?page=2&itemsPerPage=999999&sortBy=userRole&sortOrder=desc',
+    );
+
+    expect(res.status).toBe(200);
+    expect(listUsersMock).toHaveBeenCalledWith({
+      facilityCode: 'FAC001',
+      page: 2,
+      itemsPerPage: 999999,
+      sortBy: 'userRole',
+      sortOrder: 'desc',
+    });
+  });
+
+  it.each([
+    ['page=0', 'page', 'too_small'],
+    ['page=abc', 'page', 'invalid_type'],
+    ['itemsPerPage=0', 'itemsPerPage', 'too_small'],
+    ['itemsPerPage=1000000', 'itemsPerPage', 'too_big'],
+    ['sortBy=password', 'sortBy', 'invalid_value'],
+    ['sortOrder=up', 'sortOrder', 'invalid_value'],
+    ['sortRow=userRole', 'sortRow', 'not_allowed'],
+  ])('条件が%sの場合、400になる', async (query, field, reason) => {
+    const app = await buildAppWithFacilityCode('FAC001');
+    const res = await app.request(`/settings/users?${query}`);
+
+    expect(res.status).toBe(400);
     expect(await res.json()).toEqual({
-      items: [{ userId: 'user-1', userName: '山田太郎', userRole: 'admin' }],
-      total: 1,
+      code: 'INVALID_INPUT',
+      details: { fields: [{ field, reason }] },
     });
-    expect(listUsersMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        facilityCode: 'FAC001',
-        page: 1,
-        itemsPerPage: 10,
-        sortRow: 'userName',
-        sortOrder: 'asc',
-      }),
-    );
+    expect(listUsersMock).not.toHaveBeenCalled();
   });
 
-  it('権限（userRole）の降順で並べ替えを指定した場合、そのままlistUsersへ渡す', async () => {
-    listUsersMock.mockResolvedValue({ items: [], total: 0 });
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sortRow: 'userRole', sortOrder: 'desc' }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(listUsersMock).toHaveBeenCalledWith(
-      expect.objectContaining({ sortRow: 'userRole', sortOrder: 'desc' }),
-    );
-  });
-
-  it('不正なsortRow・sortOrderの場合、デフォルト値にフォールバックする', async () => {
-    listUsersMock.mockResolvedValue({ items: [], total: 0 });
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sortRow: 'invalidKey', sortOrder: 'invalid' }),
-    });
-
-    expect(res.status).toBe(200);
-    expect(listUsersMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sortRow: 'userName',
-        sortOrder: 'asc',
-      }),
-    );
-  });
-
-  it('DBエラーの場合、500になる', async () => {
+  it('予期しないエラーの場合、500でINTERNALを返す', async () => {
     listUsersMock.mockRejectedValue(new Error('DB接続エラー'));
 
     const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/settings/users', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
+    const res = await app.request('/settings/users');
 
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
   });
 });
 

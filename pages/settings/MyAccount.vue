@@ -18,6 +18,7 @@
           <v-divider vertical class="d-none d-sm-flex my-3"></v-divider>
           <v-divider class="d-sm-none d-flex mx-3"></v-divider>
           <v-col cols="12" sm="8">
+            <v-form ref="form" @submit.prevent="updateUserInfo">
             <v-row class="mt-3">
               <v-col sm="6" cols="12">
                 <v-text-field
@@ -39,20 +40,36 @@
               <v-col sm="6" cols="12">
                 <v-text-field
                   v-model="password"
-                  label="パスワード"
+                  label="新しいパスワード"
                   type="password"
+                  autocomplete="new-password"
                   variant="underlined"
                   density="compact"
-                  :rules="[rules.required, rules.password]"
-                  hint="６文字以上の英数字を入力してください。"
+                  :rules="[rules.password]"
+                  hint="変更するときだけ、半角の英字・数字・記号8〜72文字で入力してください。"
+                  persistent-hint
                 />
                 <v-text-field
                   v-model="confirmPassword"
-                  label="パスワード確認"
+                  label="新しいパスワード確認"
                   type="password"
+                  autocomplete="new-password"
                   variant="underlined"
                   density="compact"
-                  :rules="[rules.required, rules.matchPassword]"
+                  :rules="[rules.matchPassword]"
+                />
+              </v-col>
+              <v-col cols="12">
+                <v-text-field
+                  v-model="currentPassword"
+                  label="今のパスワード"
+                  type="password"
+                  autocomplete="current-password"
+                  variant="underlined"
+                  density="compact"
+                  :rules="[rules.required]"
+                  hint="変更を保存するには、今のパスワードの入力が必要です。"
+                  persistent-hint
                 />
               </v-col>
             </v-row>
@@ -62,9 +79,9 @@
                 color="primary"
                 text="保存する"
                 variant="flat"
-                @click="updateUserInfo"
+                type="submit"
                 :loading="loading"
-              ></v-btn> </v-card-actions></v-col></v-row
+              ></v-btn> </v-card-actions></v-form></v-col></v-row
       ></v-card-text>
     </v-card>
     <UiAlert
@@ -79,7 +96,7 @@
 const loading = ref(false);
 
 //ユーザーデータ
-const { data } = useAuth();
+const { data, refresh } = useAuth();
 const sessionData = computed(() => data.value as SessionData | null);
 const userName = computed(() => sessionData.value?.name);
 const userEmail = computed(() => sessionData.value?.email);
@@ -99,8 +116,9 @@ const rules = {
   email: (value: string) =>
     /.+@.+\..+/.test(value) || '有効なメールアドレスを入力してください',
   password: (value: string) =>
-    /^[a-zA-Z0-9]{6,}$/.test(value) ||
-    'パスワードは6文字以上の英数字である必要があります',
+    !value ||
+    /^[!-~]{8,72}$/.test(value) ||
+    'パスワードは半角の英字・数字・記号で8〜72文字にしてください',
   matchPassword: (value: string) =>
     value === password.value || 'パスワードが一致しません',
 };
@@ -109,37 +127,60 @@ const inputUserName = ref<string>(userName.value ?? '');
 const inputUserEmail = ref<string>(userEmail.value ?? '');
 const password = ref('');
 const confirmPassword = ref('');
+const currentPassword = ref('');
+const form = ref<{
+  validate: () => Promise<{ valid: boolean }>;
+  resetValidation: () => void;
+}>();
+
+const showResult = (type: 'success' | 'info' | 'error', message: string) => {
+  alertType.value = type;
+  alertMessage.value = message;
+  showAlert.value = true;
+};
+
+// 変えた項目だけを送る
+const getChanges = () => ({
+  ...(inputUserName.value !== userName.value && {
+    userName: inputUserName.value,
+  }),
+  ...(inputUserEmail.value !== userEmail.value && {
+    userEmail: inputUserEmail.value,
+  }),
+  ...(password.value && { password: password.value }),
+});
 
 const updateUserInfo = async () => {
-  loading.value = true;
-  if (password.value !== confirmPassword.value) {
-    alertMessage.value = 'パスワードが一致しません';
-    alertType.value = 'error';
-    showAlert.value = true;
-    loading.value = false;
+  const changes = getChanges();
+  if (Object.keys(changes).length === 0) {
+    showResult('info', '変更された項目がありません。');
     return;
   }
+  if (!(await form.value?.validate())?.valid) return;
 
+  loading.value = true;
   try {
-    await $fetch('/api/v2/settings/user-data', {
+    await $fetch('/api/v2/settings/profile', {
       method: 'PATCH',
-      body: {
-        userName: inputUserName.value,
-        userEmail: inputUserEmail.value,
-        password: password.value,
-      },
+      body: { ...changes, currentPassword: currentPassword.value },
     });
-    alertMessage.value = 'アカウント情報を更新しました。';
-    alertType.value = 'success';
-    showAlert.value = true;
+    // 画面の名前とメールアドレスは、ログイン情報から出している
+    await refresh();
+    password.value = '';
+    confirmPassword.value = '';
+    currentPassword.value = '';
+    await nextTick();
+    form.value?.resetValidation();
+    showResult('success', 'アカウント情報を更新しました。');
   } catch (error) {
     console.error('[edit-userdata]Load error:', error);
-    alertMessage.value = getApiErrorMessage(
-      error,
-      'ユーザーデータを登録中にエラーが発生しました。',
+    showResult(
+      'error',
+      getApiErrorMessage(
+        error,
+        'ユーザーデータを登録中にエラーが発生しました。',
+      ),
     );
-    alertType.value = 'error';
-    showAlert.value = true;
   } finally {
     loading.value = false;
   }
