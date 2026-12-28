@@ -27,7 +27,7 @@ describe('updateEquipment', () => {
       equipmentType: null,
       facilityCode: 'FAC001',
       acquisitionDate: null,
-      equipmentStatus: null,
+      equipmentIsActive: true,
       equipmentNotes: null,
       equipmentMaintenanceContract: null,
       equipmentStorageLocation: null,
