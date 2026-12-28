@@ -1,21 +1,15 @@
 import { z } from 'zod';
+import { INSPECTION_TYPES } from '../../lib/inspection-values';
+import { inspectionItemFieldsSchema } from '../lib/inspection-item-fields-schema';
 
-const numericValueSchema = z
-  .union([z.number(), z.string()])
-  .nullable()
-  .optional();
+export const addInspectionItemRequestSchema = inspectionItemFieldsSchema.extend(
+  {
+    equipmentType: z.string().min(1).max(100),
+    equipmentModel: z.string().min(1).max(100),
+    inspectionType: z.enum(INSPECTION_TYPES),
+  },
+);
 
-export const addInspectionItemRequestSchema = z.object({
-  inspectionType: z.string().min(1),
-  inspectionItemCategory: z.string().min(1),
-  inspectionItem: z.string().min(1),
-  inspectionItemDescription: z.string().optional(),
-  inspectionComponentType: z.string().min(1),
-  equipmentType: z.string().min(1),
-  equipmentModel: z.string().min(1),
-  min: numericValueSchema,
-  max: numericValueSchema,
-  suffix: z.string().optional(),
-  lowerLimit: numericValueSchema,
-  upperLimit: numericValueSchema,
-});
+export type AddInspectionItemRequest = z.infer<
+  typeof addInspectionItemRequestSchema
+>;

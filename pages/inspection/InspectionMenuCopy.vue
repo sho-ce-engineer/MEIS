@@ -49,8 +49,6 @@
               v-model="selectedInspectionType"
               :items="inspectionType"
               label="点検区分を選択してください。"
-              item-title="inspectionType"
-              item-value="inspectionType"
               :disabled="inspectionTypeDisabled"
               persistent-hint
               no-data-text="登録されている点検データはありません。先に点検内容を作成してください。"
@@ -157,10 +155,8 @@
             <h3>点検区分</h3>
             <v-select
               v-model="selectedTargetInspectionType"
-              :items="['日常点検', '定期点検']"
+              :items="toSelectItems(INSPECTION_TYPE_LABELS)"
               label="点検区分を選択してください。"
-              item-title="inspectionType"
-              item-value="inspectionType"
               :disabled="targetInspectionType_disabled"
               @update:modelValue="targetInspectionType_disabled = true"
           /></v-card-text> </v-card
@@ -175,6 +171,8 @@
   </div>
 </template>
 <script setup lang="ts">
+import type { InspectionType } from '~/types/inspection';
+
 const loading = ref(false);
 
 //Alert
@@ -251,23 +249,21 @@ const fetchEquipmentModels = async () => {
 };
 
 // 点検区分の取得
-const inspectionType = ref<string[]>([]);
+const inspectionType = ref<{ title: string; value: InspectionType }[]>([]);
 const inspectionTypeDisabled = ref(true);
-const selectedInspectionType = ref<string>('');
+const selectedInspectionType = ref<InspectionType | ''>('');
 const fetchInspectionTypes = async () => {
   if (!selectedEquipmentModel.value) return;
 
   try {
-    const response = await $fetch<{ inspectionType: string }[]>(
+    const response = await $fetch<{ items: InspectionType[] }>(
       '/api/v2/inspection/items/types',
-      {
-        method: 'POST',
-        body: {
-          equipmentModel: selectedEquipmentModel.value,
-        },
-      },
+      { query: { equipmentModel: selectedEquipmentModel.value } },
     );
-    inspectionType.value = response.map((item) => item.inspectionType);
+    inspectionType.value = toSelectItems(
+      INSPECTION_TYPE_LABELS,
+      response.items,
+    );
     inspectionTypeDisabled.value = false;
     equipmentModelDisabled.value = true;
   } catch (error) {
@@ -283,7 +279,7 @@ const fetchInspectionTypes = async () => {
 
 ////複製対象の機器・点検情報の取得
 const targetInspectionType = ref<string[]>([]);
-const selectedTargetInspectionType = ref<string>('');
+const selectedTargetInspectionType = ref<InspectionType | ''>('');
 const targetInspectionType_disabled = ref(true);
 
 // 機器種類の取得
@@ -383,22 +379,23 @@ const handleCopyData = async () => {
   loading.value = true;
   copyConfirmationDialog.value = false;
   copyConfirmationBtnDisabled.value = true;
-  const baseInspectionData = {
-    baseEquipmentType: selectedEquipmentType.value,
-    baseEquipmentModel: selectedEquipmentModel.value,
-    baseInspectionType: selectedInspectionType.value,
-  };
-  const targetInspectionData = {
-    targetEquipmentType: selectedTargetEquipmentType.value,
-    targetEquipmentModel: selectedTargetEquipmentModel.value,
-    targetInspectionType: selectedTargetInspectionType.value,
-  };
   try {
-    await $fetch('/api/v2/inspection/items/copy', {
+    const { items } = await $fetch<{ items: { inspectionItemId: string }[] }>(
+      '/api/v2/inspection/items',
+      {
+        query: {
+          equipmentModel: selectedEquipmentModel.value,
+          inspectionType: selectedInspectionType.value,
+        },
+      },
+    );
+    await $fetch('/api/v2/inspection/items/copies', {
       method: 'POST',
       body: {
-        baseInspectionData,
-        targetInspectionData,
+        inspectionItemIds: items.map((item) => item.inspectionItemId),
+        targetEquipmentType: selectedTargetEquipmentType.value,
+        targetEquipmentModel: selectedTargetEquipmentModel.value,
+        targetInspectionType: selectedTargetInspectionType.value,
       },
     });
     alertMessage.value = '正常に複製されました。点検内容を確認してください。';

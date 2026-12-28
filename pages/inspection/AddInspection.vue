@@ -54,7 +54,7 @@ const updateShowAlert = (value: boolean) => {
 };
 
 const activeTab = ref(0);
-const inspectionType = '日常点検';
+const inspectionType = 'daily';
 
 const handleAlert = (
   message: string,

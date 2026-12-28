@@ -5,7 +5,6 @@ export type ApiErrorCode =
   | 'LAST_ADMIN'
   | 'DELETE_PERIOD_EXPIRED'
   | 'INSPECTION_ITEM_UNAVAILABLE'
-  | 'INSPECTION_ITEM_ORDER_MISMATCH'
   | 'UNAUTHENTICATED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
@@ -48,7 +47,6 @@ export interface InspectionItemDiff {
 export interface ApiErrorDetails {
   INVALID_INPUT: { fields: FieldError[] };
   INSPECTION_ITEM_UNAVAILABLE: { inspectionItemIds: string[] };
-  INSPECTION_ITEM_ORDER_MISMATCH: InspectionItemDiff;
   INSPECTION_ITEMS_CHANGED: InspectionItemDiff;
 }
 

@@ -1,45 +1,50 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { replaceInspectionItemRow } from './drizzle-repository';
 import { updateInspectionItem } from './usecase';
 
-const updateInspectionItemRowMock = vi.hoisted(() => vi.fn());
+vi.mock('./drizzle-repository');
 
-vi.mock('./drizzle-repository', () => ({
-  updateInspectionItemRow: updateInspectionItemRowMock,
-}));
-
-const baseParams = {
-  facilityCode: 'FAC001',
+const current = {
   inspectionItemId: 'ITEM-001',
-  inspectionType: '日常点検',
-  inspectionItemCategory: '外装点検',
-  inspectionItem: 'item-1',
-  inspectionComponentType: 'InspectionCustomCheck',
-  inspectionSortNumber: 1,
-};
+  equipmentType: '輸液ポンプ',
+  equipmentModel: 'TE-171',
+  inspectionType: 'daily',
+  inspectionItemCategory: 'measurement',
+  inspectionItem: '流量',
+  inspectionItemDescription: null,
+  inspectionComponentType: 'number',
+  suffix: 'mL/h',
+  min: 0,
+  max: 200,
+  lowerLimit: null,
+  upperLimit: null,
+} as const;
+const key = { facilityCode: 'FAC001', inspectionItemId: 'ITEM-001' };
 
 describe('updateInspectionItem', () => {
-  it('施設と更新する値を渡し、更新後の行を返す', async () => {
-    updateInspectionItemRowMock.mockResolvedValue({
-      inspectionItemId: 'ITEM-001',
-    });
-
-    await expect(updateInspectionItem(baseParams)).resolves.toEqual({
-      inspectionItemId: 'ITEM-001',
-    });
-    expect(updateInspectionItemRowMock).toHaveBeenCalledWith(baseParams);
+  beforeEach(() => {
+    vi.resetAllMocks();
   });
 
-  it('該当行が無い場合、undefinedを返す', async () => {
-    updateInspectionItemRowMock.mockResolvedValue(undefined);
-
-    await expect(updateInspectionItem(baseParams)).resolves.toBeUndefined();
-  });
-
-  it('DBのエラーをそのまま伝播する', async () => {
-    updateInspectionItemRowMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    await expect(updateInspectionItem(baseParams)).rejects.toThrow(
-      'DB接続エラー',
+  it('今の値に送られた項目を重ねた行を、新しいIDで作り直す', async () => {
+    vi.mocked(replaceInspectionItemRow).mockImplementation(
+      async ({ buildRow }) => buildRow(current),
     );
+
+    await expect(
+      updateInspectionItem({ ...key, fields: { inspectionItem: '変更後' } }),
+    ).resolves.toEqual({ ...current, inspectionItem: '変更後' });
+
+    const [params] = vi.mocked(replaceInspectionItemRow).mock.calls[0] ?? [];
+    expect(params).toMatchObject(key);
+    expect(params?.newInspectionItemId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('該当行が無い場合、NOT_FOUNDを投げる', async () => {
+    vi.mocked(replaceInspectionItemRow).mockResolvedValue(undefined);
+
+    await expect(
+      updateInspectionItem({ ...key, fields: { inspectionItem: '変更後' } }),
+    ).rejects.toMatchObject({ apiError: { code: 'NOT_FOUND' } });
   });
 });

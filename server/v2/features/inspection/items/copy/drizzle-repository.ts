@@ -1,68 +1,70 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { inspectionItems } from '~/server/db/schema';
+import type { InspectionType } from '~/types/inspection';
+import {
+  inspectionItemColumns,
+  lockInspectionItems,
+  selectLastSortNumbers,
+} from '../drizzle-shared-repository';
 
 export interface CopyInspectionItemRowsParams {
   facilityCode: string;
-  baseEquipmentType: string;
-  baseEquipmentModel: string;
-  baseInspectionType: string;
+  inspectionItemIds: string[];
   targetEquipmentType: string;
   targetEquipmentModel: string;
-  targetInspectionType: string;
+  targetInspectionType: InspectionType;
+  /** 見つかった項目のIDを見て、写してはいけなければ例外を投げる */
+  assertCopyable: (foundIds: string[]) => void;
 }
 
-export async function copyInspectionItemRows({
+/** 渡したIDの順に、写し先の区分ごとの末尾へ足す */
+export const copyInspectionItemRows = async ({
   facilityCode,
-  baseEquipmentType,
-  baseEquipmentModel,
-  baseInspectionType,
+  inspectionItemIds,
   targetEquipmentType,
   targetEquipmentModel,
   targetInspectionType,
-}: CopyInspectionItemRowsParams) {
+  assertCopyable,
+}: CopyInspectionItemRowsParams) =>
   await getDb().transaction(async (tx) => {
-    const baseRows = await tx
-      .select({
-        inspectionItemCategory: inspectionItems.inspectionItemCategory,
-        inspectionItem: inspectionItems.inspectionItem,
-        inspectionItemDescription: inspectionItems.inspectionItemDescription,
-        inspectionComponentType: inspectionItems.inspectionComponentType,
-        inspectionSortNumber: inspectionItems.inspectionSortNumber,
-        min: inspectionItems.min,
-        max: inspectionItems.max,
-        suffix: inspectionItems.suffix,
-        lowerlimit: inspectionItems.lowerlimit,
-        upperlimit: inspectionItems.upperlimit,
-      })
+    await lockInspectionItems(tx, facilityCode);
+    const sources = await tx
+      .select(inspectionItemColumns)
       .from(inspectionItems)
       .where(
         and(
           eq(inspectionItems.facilityCode, facilityCode),
-          eq(inspectionItems.equipmentType, baseEquipmentType),
-          eq(inspectionItems.equipmentModel, baseEquipmentModel),
-          eq(inspectionItems.inspectionType, baseInspectionType),
+          inArray(inspectionItems.inspectionItemId, inspectionItemIds),
+          isNull(inspectionItems.deletedAt),
         ),
+      )
+      .orderBy(
+        sql`array_position(${sql.param(inspectionItemIds)}::text[], ${inspectionItems.inspectionItemId}::text)`,
       );
+    assertCopyable(sources.map((source) => source.inspectionItemId));
 
-    for (const row of baseRows) {
-      await tx.insert(inspectionItems).values({
+    const target = {
+      facilityCode,
+      equipmentType: targetEquipmentType,
+      equipmentModel: targetEquipmentModel,
+      inspectionType: targetInspectionType,
+    };
+    const lastSortNumbers = await selectLastSortNumbers(tx, target);
+    const values = sources.map((source) => {
+      const category = source.inspectionItemCategory;
+      const inspectionSortNumber = (lastSortNumbers.get(category) ?? 0) + 1;
+      lastSortNumbers.set(category, inspectionSortNumber);
+      return {
+        ...source,
+        ...target,
         inspectionItemId: crypto.randomUUID(),
-        inspectionType: targetInspectionType,
-        inspectionItemCategory: row.inspectionItemCategory,
-        inspectionItem: row.inspectionItem,
-        inspectionItemDescription: row.inspectionItemDescription,
-        inspectionComponentType: row.inspectionComponentType,
-        facilityCode,
-        equipmentType: targetEquipmentType,
-        equipmentModel: targetEquipmentModel,
-        inspectionSortNumber: row.inspectionSortNumber,
-        min: row.min,
-        max: row.max,
-        suffix: row.suffix,
-        lowerlimit: row.lowerlimit,
-        upperlimit: row.upperlimit,
-      });
-    }
+        inspectionSortNumber,
+      };
+    });
+
+    return await tx
+      .insert(inspectionItems)
+      .values(values)
+      .returning(inspectionItemColumns);
   });
-}

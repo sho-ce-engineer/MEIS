@@ -22,7 +22,7 @@ beforeEach(async () => {
   await addInspectionItem(db, {
     inspectionItemId: '定期の項目',
     facilityCode: 'A',
-    inspectionType: '定期点検',
+    inspectionType: 'periodic',
   });
   await addInspectionItem(db, {
     inspectionItemId: 'Bの項目',
@@ -86,7 +86,7 @@ describe('点検結果の保存と履歴', () => {
       equipmentName: '輸液ポンプ',
       inspectionDate: '2026-04-01',
       userName: 'userA',
-      inspectionType: '日常点検',
+      inspectionType: 'daily',
       inspectionResults: {
         外観: { result: 'OK', notes: '傷なし' },
         流量: { result: '100.5' },
@@ -133,13 +133,26 @@ describe('点検結果の保存と履歴', () => {
       '2026-04-02',
       '2026-04-01',
     ]);
-    expect(await listDates({ inspectionType: '日常点検' })).toEqual([
+    expect(await listDates({ inspectionType: 'daily' })).toEqual([
       '2026-04-02',
       '2026-04-01',
     ]);
     expect(
       await listDates({ filterCriteria: { equipmentId: 'ME-001' } }),
     ).toEqual(['2026-04-03', '2026-04-01']);
+  });
+
+  it('決まった値に無い点検の種類で絞り込むと400', async () => {
+    const { status, body } = await request(
+      'POST',
+      '/inspection/results/history',
+      { as: 'userA', body: { inspectionType: '日常点検' } },
+    );
+
+    expect(status).toBe(400);
+    expect(body.details).toEqual({
+      fields: [{ field: 'inspectionType', reason: 'invalid_value' }],
+    });
   });
 
   it('別の施設に同じ院内管理IDの機器があっても、自分の施設の機器だけが結び付く', async () => {

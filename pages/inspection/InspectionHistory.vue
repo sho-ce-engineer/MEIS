@@ -122,19 +122,16 @@
           </v-card>
         </v-dialog>
         <v-btn
-          :class="[
-            'mr-4',
-            { 'btn-active': inspectionTypeFilter === '日常点検' },
-          ]"
-          @click="setInspectionTypeFilter('日常点検')"
+          :class="['mr-4', { 'btn-active': inspectionTypeFilter === 'daily' }]"
+          @click="setInspectionTypeFilter('daily')"
         >
-          日常点検
+          {{ INSPECTION_TYPE_LABELS.daily }}
         </v-btn>
         <v-btn
-          :class="{ 'btn-active': inspectionTypeFilter === '定期点検' }"
-          @click="setInspectionTypeFilter('定期点検')"
+          :class="{ 'btn-active': inspectionTypeFilter === 'periodic' }"
+          @click="setInspectionTypeFilter('periodic')"
         >
-          定期点検
+          {{ INSPECTION_TYPE_LABELS.periodic }}
         </v-btn>
       </v-card-title>
       <v-data-table-server
@@ -169,7 +166,7 @@
                 "
               >
                 <td>{{ item.inspectionDate }}</td>
-                <td>{{ item.inspectionType }}</td>
+                <td>{{ INSPECTION_TYPE_LABELS[item.inspectionType] }}</td>
                 <td>{{ item.userName }}</td>
                 <td>{{ item.equipmentId }}</td>
                 <td>{{ item.equipmentName }}</td>
@@ -226,14 +223,17 @@
                     </v-row>
                   </div>
                   <v-divider></v-divider>
-                  <div v-for="category in categoryOrder" :key="category">
+                  <div
+                    v-for="(label, category) in INSPECTION_ITEM_CATEGORY_LABELS"
+                    :key="category"
+                  >
                     <!-- 現在のカテゴリに該当するinspection_itemを抽出 -->
                     <v-card
                       v-if="filteredResultsByCategory(category).length"
                       class="my-4"
                     >
                       <v-card-title class="bg-blue-grey-lighten-5">{{
-                        category
+                        label
                       }}</v-card-title>
                       <v-card-text class="pa-0">
                         <v-expansion-panels>
@@ -348,6 +348,11 @@
 </template>
 
 <script setup lang="ts">
+import type {
+  InspectionItemCategory,
+  InspectionType,
+} from '~/types/inspection';
+
 interface InspectionResult {
   resultId: string;
   result: string;
@@ -362,7 +367,7 @@ interface InspectionHistoryItem {
   equipmentManufacturer: string;
   inspectionDate: string;
   userName: string;
-  inspectionType: string;
+  inspectionType: InspectionType;
   inspectionResults: Record<string, InspectionResult>;
 }
 
@@ -383,7 +388,7 @@ interface InspectionResultDetail {
   inspectionItem: string;
   inspectionItemId: string;
   inspectionItemDescription: string;
-  inspectionItemCategory: string;
+  inspectionItemCategory: InspectionItemCategory;
   inspectionSortNumber: number;
   suffix: string;
   result: {
@@ -564,8 +569,8 @@ const handleUpdateOptions = (options: {
 };
 
 // フィルタ設定メソッド
-const inspectionTypeFilter = ref('');
-const setInspectionTypeFilter = (type: string) => {
+const inspectionTypeFilter = ref<InspectionType>();
+const setInspectionTypeFilter = (type: InspectionType) => {
   inspectionTypeFilter.value = type;
   loadItems(1, 10, sortBy.value, inspectionTypeFilter.value, filterCriteria);
 };
@@ -582,7 +587,7 @@ const filteredInspectionHistoryItems = computed(() => {
 
 // 点検タイプフィルタクリアメソッド
 const clearInspectionTypeFilter = () => {
-  inspectionTypeFilter.value = '';
+  inspectionTypeFilter.value = undefined;
 };
 
 //ステータスアイコン切り替え
@@ -682,8 +687,7 @@ const generateInspectionResultsDetailes = async (
 };
 
 //点検結果の詳細
-const categoryOrder = ['外装点検', '機能点検', '実測点検', '警報点検'];
-const filteredResultsByCategory = (category: string) => {
+const filteredResultsByCategory = (category: InspectionItemCategory) => {
   return Object.values(inspectionResultsDetailes.value)
     .filter((item) => item.inspectionItemCategory === category)
     .sort((a, b) => a.inspectionSortNumber - b.inspectionSortNumber);

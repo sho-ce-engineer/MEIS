@@ -1,29 +1,36 @@
-import { and, eq } from 'drizzle-orm';
 import { getDb } from '~/server/db';
-import { inspectionItems } from '~/server/db/schema';
+import {
+  type InspectionItemGroup,
+  lockInspectionItems,
+  selectInspectionItemRows,
+  updateSortNumbers,
+} from '../drizzle-shared-repository';
 
-export interface UpdateInspectionItemRowsParams {
-  facilityCode: string;
-  updatedItems: Record<string, { inspectionItemId: string }[]>;
+export interface ReorderInspectionItemRowsParams extends InspectionItemGroup {
+  inspectionItemIds: string[];
+  /** 今の項目のIDを見て、送られたものと違えば例外を投げる */
+  assertUnchanged: (currentIds: string[]) => void;
 }
 
-export async function updateInspectionItemRows({
-  facilityCode,
-  updatedItems,
-}: UpdateInspectionItemRowsParams) {
+/** 区分ごとに、渡したIDの順で1から番号を振り、並べ替えた後の一覧を返す */
+export const reorderInspectionItemRows = async ({
+  inspectionItemIds,
+  assertUnchanged,
+  ...group
+}: ReorderInspectionItemRowsParams) =>
   await getDb().transaction(async (tx) => {
-    for (const items of Object.values(updatedItems)) {
-      for (const [i, { inspectionItemId }] of items.entries()) {
-        await tx
-          .update(inspectionItems)
-          .set({ inspectionSortNumber: i + 1 })
-          .where(
-            and(
-              eq(inspectionItems.inspectionItemId, inspectionItemId),
-              eq(inspectionItems.facilityCode, facilityCode),
-            ),
-          );
-      }
+    await lockInspectionItems(tx, group.facilityCode);
+    const rows = await selectInspectionItemRows(group, tx);
+    assertUnchanged(rows.map((row) => row.inspectionItemId));
+
+    const idsByCategory = Map.groupBy(
+      inspectionItemIds,
+      (id) =>
+        rows.find((row) => row.inspectionItemId === id)?.inspectionItemCategory,
+    );
+    for (const ids of idsByCategory.values()) {
+      await updateSortNumbers(tx, group.facilityCode, ids);
     }
+
+    return await selectInspectionItemRows(group, tx);
   });
-}

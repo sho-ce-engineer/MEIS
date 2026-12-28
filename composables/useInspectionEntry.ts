@@ -1,4 +1,8 @@
 import { ref, watch } from 'vue';
+import type {
+  InspectionComponentType,
+  InspectionItemCategory,
+} from '~/types/inspection';
 
 export interface EquipmentDetails {
   equipmentType: string;
@@ -10,14 +14,14 @@ export interface EquipmentDetails {
 export interface InspectionItem {
   inspectionItemId: string;
   inspectionItem: string;
-  inspectionItemDescription: string;
-  inspectionComponentType: string;
-  suffix?: string;
-  min?: number;
-  max?: number;
-  lowerLimit?: number;
-  upperLimit?: number;
-  inspectionItemCategory?: string;
+  inspectionItemDescription: string | null;
+  inspectionItemCategory: InspectionItemCategory;
+  inspectionComponentType: InspectionComponentType | null;
+  suffix: string | null;
+  min: number | null;
+  max: number | null;
+  lowerLimit: number | null;
+  upperLimit: number | null;
 }
 
 /**

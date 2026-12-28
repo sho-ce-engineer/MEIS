@@ -46,8 +46,6 @@
           v-model="selectedInspectionType"
           :items="inspectionType"
           label="点検内容を作成する点検区分を選択してください。"
-          item-title="inspectionType"
-          item-value="inspectionType"
           @update:modelValue="fetchInspectionItems"
           :disabled="inspectionTypeDisabled"
           persistent-hint
@@ -62,7 +60,9 @@
             :key="category"
             style="background-color: var(--bg-gray)"
           >
-            <v-list-subheader>{{ category }}</v-list-subheader>
+            <v-list-subheader>{{
+              INSPECTION_ITEM_CATEGORY_LABELS[category]
+            }}</v-list-subheader>
             <draggable
               v-model="groupedInspectionItems[category]"
               group="inspection-items"
@@ -75,7 +75,7 @@
               <template #item="{ element }">
                 <v-list-item
                   :key="element.inspectionItemId"
-                  @click="editInspectionItem(element)"
+                  @click="editInspectionItem(element.inspectionItemId)"
                   :title="element.inspectionItem"
                   :subtitle="element.inspectionItemDescription"
                   :prepend-icon="getIcon(element.inspectionComponentType)"
@@ -106,14 +106,15 @@
             <h3>点検区分</h3>
             <v-select
               v-model="newInspectionItem.inspectionType"
-              :items="['日常点検', '定期点検']"
+              :items="toSelectItems(INSPECTION_TYPE_LABELS)"
               label="点検区分を選択してください。"
+              :disabled="Boolean(newInspectionItem.inspectionItemId)"
               class="mb-3"
             />
             <h3>点検項目のカテゴリ</h3>
             <v-select
               v-model="newInspectionItem.inspectionItemCategory"
-              :items="inspectionItemCategorys"
+              :items="toSelectItems(INSPECTION_ITEM_CATEGORY_LABELS)"
               label="点検項目のカテゴリを選択してください。"
               class="mb-3"
             />
@@ -135,18 +136,11 @@
             <h3>点検結果の入力タイプ</h3>
             <v-select
               v-model="newInspectionItem.inspectionComponentType"
-              :items="inputTypes"
-              item-title="label"
-              item-value="inputType"
+              :items="toSelectItems(INSPECTION_COMPONENT_TYPE_LABELS)"
               label="入力タイプを選択してください。"
             />
-            <!-- "InspectionCustomNumber" が選択された場合にのみ追加のフォームを表示 -->
-            <div
-              v-if="
-                newInspectionItem.inspectionComponentType ===
-                'InspectionCustomNumber'
-              "
-            >
+            <!-- 数値入力が選択された場合にのみ追加のフォームを表示 -->
+            <div v-if="newInspectionItem.inspectionComponentType === 'number'">
               <h3>数値入力の詳細設定</h3>
               <v-text-field
                 :model-value="newInspectionItem.upperLimit"
@@ -173,7 +167,7 @@
                 label="単位"
                 type="text"
                 hint="数値入力の単位を入力してください。"
-                :suffix="newInspectionItem.suffix"
+                :suffix="newInspectionItem.suffix ?? undefined"
               />
               <v-text-field
                 :model-value="newInspectionItem.max"
@@ -262,25 +256,18 @@
 </template>
 
 <script setup lang="ts">
-import InspectionCustomCheck from '../../components/Ui/InspectionCustomCheck.vue';
-import InspectionCustomDate from '../../components/Ui/InspectionCustomDate.vue';
-import InspectionCustomNumber from '../../components/Ui/InspectionCustomNumber.vue';
+import type { InspectionItem } from '~/composables/useInspectionEntry';
+import type {
+  InspectionComponentType,
+  InspectionItemCategory,
+  InspectionType,
+} from '~/types/inspection';
 
-interface InspectionItem {
-  inspectionType: string;
-  inspectionItemId: string;
-  inspectionItemCategory: string;
-  inspectionItem: string;
-  inspectionItemDescription: string;
-  inspectionComponentType: string;
+/** 1件の取得・追加・更新で返る項目 */
+interface InspectionItemDetail extends InspectionItem {
   equipmentType: string;
   equipmentModel: string;
-  suffix?: string;
-  min?: number | string | null;
-  max?: number | string | null;
-  lowerLimit?: number | string | null;
-  upperLimit?: number | string | null;
-  inspectionSortNumber: number | null;
+  inspectionType: InspectionType;
 }
 
 //Alert機能
@@ -356,7 +343,7 @@ const fetchEquipmentModels = async () => {
 
 // 点検区分の取得
 const selectedEquipmentModel = ref<string>('');
-const inspectionType = ref<string[]>([]);
+const inspectionType = ref<{ title: string; value: InspectionType }[]>([]);
 const inspectionTypeDisabled = ref(true);
 const fetchInspectionTypes = async () => {
   if (!selectedEquipmentModel.value) {
@@ -367,16 +354,14 @@ const fetchInspectionTypes = async () => {
   }
 
   try {
-    const response = await $fetch<{ inspectionType: string }[]>(
+    const response = await $fetch<{ items: InspectionType[] }>(
       '/api/v2/inspection/items/types',
-      {
-        method: 'POST',
-        body: {
-          equipmentModel: selectedEquipmentModel.value,
-        },
-      },
+      { query: { equipmentModel: selectedEquipmentModel.value } },
     );
-    inspectionType.value = response.map((item) => item.inspectionType);
+    inspectionType.value = toSelectItems(
+      INSPECTION_TYPE_LABELS,
+      response.items,
+    );
     inspectionTypeDisabled.value = false;
     equipmentModelDisabled.value = true;
   } catch (error) {
@@ -391,7 +376,7 @@ const fetchInspectionTypes = async () => {
 };
 
 // 点検項目の取得
-const selectedInspectionType = ref<string>('');
+const selectedInspectionType = ref<InspectionType | ''>('');
 const inspectionItems = ref<InspectionItem[]>([]);
 const inspectionItemFormDisabled = ref(true);
 const fetchInspectionItems = async () => {
@@ -403,17 +388,16 @@ const fetchInspectionItems = async () => {
   }
 
   try {
-    const response = await $fetch<InspectionItem[]>(
-      '/api/v2/inspection/items/list',
+    const response = await $fetch<{ items: InspectionItem[] }>(
+      '/api/v2/inspection/items',
       {
-        method: 'POST',
-        body: {
+        query: {
           equipmentModel: selectedEquipmentModel.value,
           inspectionType: selectedInspectionType.value,
         },
       },
     );
-    inspectionItems.value = response;
+    inspectionItems.value = response.items;
     inspectionTypeDisabled.value = true;
     inspectionItemFormDisabled.value = false;
   } catch (error) {
@@ -428,6 +412,9 @@ const fetchInspectionItems = async () => {
 };
 
 // カテゴリごとにデータをグループ化
+type GroupedInspectionItems = Partial<
+  Record<InspectionItemCategory, InspectionItem[]>
+>;
 const computedGroupedItems = computed(() => {
   if (!Array.isArray(inspectionItems.value)) {
     console.error(
@@ -440,87 +427,53 @@ const computedGroupedItems = computed(() => {
     return {};
   }
 
-  return inspectionItems.value.reduce(
-    (groups, item) => {
-      const category = item.inspectionItemCategory || 'その他';
-      if (!groups[category]) {
-        groups[category] = [];
-      }
-      groups[category].push(item);
-      return groups;
-    },
-    {} as Record<string, InspectionItem[]>,
-  );
+  return inspectionItems.value.reduce((groups, item) => {
+    const category = item.inspectionItemCategory;
+    groups[category] = [...(groups[category] ?? []), item];
+    return groups;
+  }, {} as GroupedInspectionItems);
 });
 
 // アイコンを切り替える関数
-const getIcon = (componentType: string) => {
+const getIcon = (componentType: InspectionComponentType | null) => {
   switch (componentType) {
-    case 'InspectionCustomNumber':
+    case 'number':
       return 'mdi-numeric';
-    case 'InspectionCustomCheck':
+    case 'check':
       return 'mdi-toggle-switch-outline';
-    case 'InspectionCustomDate':
+    case 'date':
       return 'mdi-calendar-clock-outline';
     default:
       return 'mdi-null';
   }
 };
 
-// 点検種別の選択肢
-const inspectionItemCategorys = [
-  '外装点検',
-  '機能点検',
-  '実測点検',
-  '警報点検',
-];
-
-// 入力タイプの選択肢
-const inputTypes = [
-  {
-    label: 'OK/NG',
-    component: InspectionCustomCheck,
-    inputType: 'InspectionCustomCheck',
-  },
-  {
-    label: '数値入力',
-    component: InspectionCustomNumber,
-    inputType: 'InspectionCustomNumber',
-  },
-  {
-    label: '日付入力',
-    component: InspectionCustomDate,
-    inputType: 'InspectionCustomDate',
-  },
-];
-
 // 点検項目の追加・更新
-const newInspectionItem = reactive<InspectionItem>({
-  inspectionType: '',
-  inspectionItem: '',
+const createEmptyInspectionItem = () => ({
   inspectionItemId: '',
-  inspectionItemCategory: '',
-  inspectionItemDescription: '',
-  inspectionComponentType: '',
-  equipmentType: '',
-  equipmentModel: '',
-  suffix: '',
-  min: null,
-  max: null,
-  lowerLimit: null,
-  upperLimit: null,
-  inspectionSortNumber: null,
+  inspectionType: '' as InspectionType | '',
+  inspectionItemCategory: '' as InspectionItemCategory | '',
+  inspectionItem: '',
+  inspectionItemDescription: '' as string | null,
+  inspectionComponentType: '' as InspectionComponentType | '' | null,
+  suffix: '' as string | null,
+  min: null as number | null,
+  max: null as number | null,
+  lowerLimit: null as number | null,
+  upperLimit: null as number | null,
 });
+const newInspectionItem = ref(createEmptyInspectionItem());
 
 const addOrUpdateInspectionItemLoading = ref(false);
 const addOrUpdateInspectionItem = async () => {
   addOrUpdateInspectionItemLoading.value = true;
   inspectionItemFormDisabled.value = true;
+  const { inspectionItemId, inspectionType, ...item } = newInspectionItem.value;
   if (
-    !newInspectionItem.inspectionType ||
-    !newInspectionItem.inspectionItemCategory ||
-    !newInspectionItem.inspectionItem ||
-    !newInspectionItem.inspectionComponentType ||
+    !inspectionType ||
+    !item.inspectionItemCategory ||
+    !item.inspectionItem ||
+    !item.inspectionComponentType ||
     !selectedEquipmentType.value ||
     !selectedEquipmentModel.value
   ) {
@@ -532,16 +485,35 @@ const addOrUpdateInspectionItem = async () => {
     return;
   }
 
-  newInspectionItem.equipmentType = selectedEquipmentType.value;
-  newInspectionItem.equipmentModel = selectedEquipmentModel.value;
-
-  const method = newInspectionItem.inspectionItemId ? 'PUT' : 'POST';
+  const fields = {
+    ...item,
+    // 数値入力から別のタイプに切り替えると、隠れた欄に前の値が残っている
+    ...(item.inspectionComponentType !== 'number' && {
+      suffix: null,
+      min: null,
+      max: null,
+      lowerLimit: null,
+      upperLimit: null,
+    }),
+  };
 
   try {
-    await $fetch('/api/v2/inspection/items', {
-      method,
-      body: newInspectionItem,
-    });
+    if (inspectionItemId) {
+      await $fetch(
+        `/api/v2/inspection/items/${encodeURIComponent(inspectionItemId)}`,
+        { method: 'PATCH', body: fields },
+      );
+    } else {
+      await $fetch('/api/v2/inspection/items', {
+        method: 'POST',
+        body: {
+          ...fields,
+          equipmentType: selectedEquipmentType.value,
+          equipmentModel: selectedEquipmentModel.value,
+          inspectionType,
+        },
+      });
+    }
     resetInspectionItem();
     alertMessage.value = '点検項目が保存されました。';
     alertType.value = 'success';
@@ -563,18 +535,7 @@ const addOrUpdateInspectionItem = async () => {
 
 // 入力された点検項目のリセット
 const resetInspectionItem = () => {
-  newInspectionItem.inspectionItemId = '';
-  newInspectionItem.inspectionType = '';
-  newInspectionItem.inspectionItemCategory = '';
-  newInspectionItem.inspectionItem = '';
-  newInspectionItem.inspectionItemDescription = '';
-  newInspectionItem.inspectionComponentType = '';
-  newInspectionItem.inspectionSortNumber = null;
-  newInspectionItem.upperLimit = null;
-  newInspectionItem.lowerLimit = null;
-  newInspectionItem.suffix = '';
-  newInspectionItem.max = null;
-  newInspectionItem.min = null;
+  newInspectionItem.value = createEmptyInspectionItem();
 };
 
 const resetEquipmentData = () => {
@@ -585,42 +546,37 @@ const resetEquipmentData = () => {
   equipmentModel.value = [];
   inspectionType.value = [];
   inspectionItems.value = [];
-  for (const key in groupedInspectionItems) {
-    delete groupedInspectionItems[key];
-  }
   equipmentTypesDisabled.value = false;
   resetInspectionItem();
   fetchEquipmentTypes();
 };
 
 // 既存の点検項目を編集する
-const editInspectionItem = (item: InspectionItem) => {
-  newInspectionItem.inspectionItemId = item.inspectionItemId;
-  newInspectionItem.inspectionType = item.inspectionType;
-  newInspectionItem.inspectionItemCategory = item.inspectionItemCategory;
-  newInspectionItem.inspectionItem = item.inspectionItem;
-  newInspectionItem.inspectionItemDescription = item.inspectionItemDescription;
-  newInspectionItem.inspectionComponentType = item.inspectionComponentType;
-  newInspectionItem.inspectionSortNumber = item.inspectionSortNumber;
-  newInspectionItem.equipmentType = selectedEquipmentType.value;
-  newInspectionItem.equipmentModel = selectedEquipmentModel.value;
-  newInspectionItem.upperLimit = item.upperLimit;
-  newInspectionItem.lowerLimit = item.lowerLimit;
-  newInspectionItem.suffix = item.suffix;
-  newInspectionItem.max = item.max;
-  newInspectionItem.min = item.min;
+const editInspectionItem = async (inspectionItemId: string) => {
+  try {
+    const { equipmentType, equipmentModel, ...item } =
+      await $fetch<InspectionItemDetail>(
+        `/api/v2/inspection/items/${encodeURIComponent(inspectionItemId)}`,
+      );
+    newInspectionItem.value = item;
+  } catch (error) {
+    alertMessage.value = getApiErrorMessage(
+      error,
+      '点検項目の取得中にエラーが発生しました。',
+    );
+    alertType.value = 'error';
+    showAlert.value = true;
+    console.error('[inspection-item]Load error:', error);
+  }
 };
 
 //D&D処理
 import draggable from 'vuedraggable';
 
 // groupedInspectionItemsをcomputedGroupedItemsで更新
-const groupedInspectionItems = reactive<Record<string, InspectionItem[]>>({});
+const groupedInspectionItems = ref<GroupedInspectionItems>({});
 watchEffect(() => {
-  Object.keys(groupedInspectionItems).forEach((key) => {
-    delete groupedInspectionItems[key];
-  });
-  Object.assign(groupedInspectionItems, computedGroupedItems.value);
+  groupedInspectionItems.value = { ...computedGroupedItems.value };
 });
 
 const handleEnd = async (event: any) => {
@@ -649,13 +605,20 @@ const handleEnd = async (event: any) => {
   }
 
   try {
-    const updatedItems = groupedInspectionItems;
-    await $fetch('/api/v2/inspection/items/sorted', {
-      method: 'PUT',
-      body: {
-        updatedItems,
+    const response = await $fetch<{ items: InspectionItem[] }>(
+      '/api/v2/inspection/items/order',
+      {
+        method: 'PUT',
+        body: {
+          equipmentModel: selectedEquipmentModel.value,
+          inspectionType: selectedInspectionType.value,
+          inspectionItemIds: Object.values(groupedInspectionItems.value)
+            .flat()
+            .map((item) => item.inspectionItemId),
+        },
       },
-    });
+    );
+    inspectionItems.value = response.items;
 
     alertMessage.value = '並び替えの順序が正常に保存されました';
     alertType.value = 'success';
@@ -668,6 +631,8 @@ const handleEnd = async (event: any) => {
     );
     alertType.value = 'error';
     showAlert.value = true;
+    // 保存できなかった並びを画面に残さない
+    fetchInspectionItems();
   }
 };
 
@@ -702,11 +667,14 @@ const inspectionItemDeleteloading = ref(false);
 const inspectionItemDelete = async (inspectionItemId: string) => {
   inspectionItemDeleteloading.value = true;
   try {
-    await $fetch('/api/v2/inspection/items', {
-      method: 'DELETE',
-      body: { inspectionItemId },
-    });
-    alertMessage.value = '１件の点検項目を削除しました。';
+    // 点検の記録がある項目は、削除されずに返ってくる
+    const retiredItem = await $fetch<InspectionItemDetail | undefined>(
+      `/api/v2/inspection/items/${encodeURIComponent(inspectionItemId)}`,
+      { method: 'DELETE' },
+    );
+    alertMessage.value = retiredItem
+      ? '点検の記録があるため、今後の点検で使わない項目にしました。過去の点検の履歴には残ります。'
+      : '１件の点検項目を削除しました。';
     alertType.value = 'success';
     showAlert.value = true;
   } catch (error) {

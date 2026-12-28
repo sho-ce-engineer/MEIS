@@ -1,25 +1,17 @@
-import {
-  type InsertInspectionItemRowParams,
-  insertInspectionItemRow,
-  selectMaxSortNumber,
-} from './drizzle-repository';
+import { resolveNumericFields } from '../lib/resolve-numeric-fields';
+import { insertInspectionItemRow } from './drizzle-repository';
+import type { AddInspectionItemRequest } from './request-schema';
 
-export type AddInspectionItemParams = Omit<
-  InsertInspectionItemRowParams,
-  'inspectionItemId' | 'inspectionSortNumber'
->;
+export type AddInspectionItemParams = AddInspectionItemRequest & {
+  facilityCode: string;
+};
 
-export async function addInspectionItem(params: AddInspectionItemParams) {
-  const { facilityCode, inspectionItemCategory, equipmentModel } = params;
-  const maxSortNumber = await selectMaxSortNumber({
-    facilityCode,
-    inspectionItemCategory,
-    equipmentModel,
-  });
-
-  return await insertInspectionItemRow({
+export const addInspectionItem = async (params: AddInspectionItemParams) =>
+  await insertInspectionItemRow({
     ...params,
+    ...resolveNumericFields({
+      inspectionComponentType: params.inspectionComponentType,
+      input: params,
+    }),
     inspectionItemId: crypto.randomUUID(),
-    inspectionSortNumber: (maxSortNumber ?? 0) + 1,
   });
-}

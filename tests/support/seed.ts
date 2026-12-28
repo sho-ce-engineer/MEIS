@@ -53,10 +53,10 @@ export const addInspectionItem = async (
     equipmentType: '輸液ポンプ',
     equipmentModel: 'TE-171',
     inspectionItem: item.inspectionItemId,
-    inspectionComponentType: 'InspectionCustomCheck',
+    inspectionComponentType: 'check',
     inspectionSortNumber: 1,
-    inspectionItemCategory: '外装点検',
-    inspectionType: '日常点検',
+    inspectionItemCategory: 'exterior',
+    inspectionType: 'daily',
     ...item,
   });
 };
