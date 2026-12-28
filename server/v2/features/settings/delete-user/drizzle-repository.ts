@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import {
   inspectionResults,
+  issues,
   userNotifications,
   users,
 } from '~/server/db/schema';
@@ -43,11 +44,22 @@ export const deleteUserRow = async ({
       )
       .limit(1);
 
+    const [issue] = await tx
+      .select({ issueId: issues.issueId })
+      .from(issues)
+      .where(
+        and(
+          eq(issues.reporterUserId, targetUserId),
+          eq(issues.facilityCode, facilityCode),
+        ),
+      )
+      .limit(1);
+
     await tx
       .delete(userNotifications)
       .where(and(eq(userNotifications.userId, targetUserId)));
 
-    if (inspectionHistory) {
+    if (inspectionHistory || issue) {
       await tx
         .update(users)
         .set({ deletedAt: new Date().toISOString() })

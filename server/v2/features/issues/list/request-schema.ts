@@ -1,23 +1,21 @@
 import { z } from 'zod';
 
-export const listIssuesRequestSchema = z.object({
-  page: z.number().int().min(1).default(1),
-  itemsPerPage: z.number().int().min(1).default(10),
-  sortRow: z
+export const listIssuesRequestSchema = z.strictObject({
+  page: z.coerce.number().int().min(1).default(1),
+  // 画面の「All」が999999を送る
+  itemsPerPage: z.coerce.number().int().min(1).max(999999).default(10),
+  sortBy: z
     .enum([
-      'reportedDate',
-      'reporter',
+      'respondedAt',
+      'reporterName',
       'equipmentId',
+      'equipmentSerialNumber',
       'location',
-      'description',
     ])
-    .default('reportedDate'),
+    .default('respondedAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
-  filterCriteria: z
-    .object({
-      reportedDate: z.string().optional(),
-      equipmentId: z.string().optional(),
-      location: z.string().optional(),
-    })
-    .default({}),
+  respondedDate: z.iso.date().optional(),
+  equipmentId: z.string().optional(),
+  equipmentSerialNumber: z.string().optional(),
+  location: z.string().optional(),
 });

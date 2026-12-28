@@ -1,16 +1,54 @@
+import { and, eq, sql } from 'drizzle-orm';
 import { getDb } from '~/server/db';
-import { issues } from '~/server/db/schema';
+import { equipmentLedger, issues } from '~/server/db/schema';
 
-export interface InsertIssueRowParams {
-  issueId: string;
+const equipmentColumns = {
+  equipmentId: equipmentLedger.equipmentId,
+  equipmentSerialNumber: equipmentLedger.equipmentSerialNumber,
+  // 稼働状況が空の機器は、稼働中として扱う
+  isActive: sql<boolean>`coalesce(nullif(${equipmentLedger.equipmentStatus}, ''), 'active') = 'active'`,
+};
+
+export const selectEquipmentRowById = async ({
+  facilityCode,
+  equipmentId,
+}: {
   facilityCode: string;
-  reportedDate: string;
-  reporter: string;
-  location: string;
-  description: string;
   equipmentId: string;
-}
+}) => {
+  const rows = await getDb()
+    .select(equipmentColumns)
+    .from(equipmentLedger)
+    .where(
+      and(
+        eq(equipmentLedger.facilityCode, facilityCode),
+        eq(equipmentLedger.equipmentId, equipmentId),
+      ),
+    );
 
-export const insertIssueRow = async (params: InsertIssueRowParams) => {
+  return rows.at(0);
+};
+
+export const selectEquipmentRowsBySerialNumber = async ({
+  facilityCode,
+  equipmentSerialNumber,
+}: {
+  facilityCode: string;
+  equipmentSerialNumber: string;
+}) =>
+  await getDb()
+    .select(equipmentColumns)
+    .from(equipmentLedger)
+    .where(
+      and(
+        eq(equipmentLedger.facilityCode, facilityCode),
+        eq(
+          sql`btrim(${equipmentLedger.equipmentSerialNumber})`,
+          equipmentSerialNumber,
+        ),
+      ),
+    );
+
+export const insertIssueRow = async (params: typeof issues.$inferInsert) => {
   await getDb().insert(issues).values(params);
 };

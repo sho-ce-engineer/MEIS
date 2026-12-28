@@ -31,9 +31,7 @@
               <form>
                 <v-date-input
                   label="対応日"
-                  v-model="reportedDate"
-                  :rules="[rules.required]"
-                  @update:modelValue="sortbyReportedDate(reportedDate)"
+                  v-model="respondedDate"
                   variant="underlined"
                 ></v-date-input>
                 <v-autocomplete
@@ -76,6 +74,12 @@
                   </v-card>
                 </v-dialog>
                 <v-text-field
+                  label="製造番号"
+                  variant="underlined"
+                  v-model="filterCriteria.equipmentSerialNumber"
+                  prepend-icon="mdi-numeric"
+                ></v-text-field>
+                <v-text-field
                   label="発生場所"
                   variant="underlined"
                   v-model="filterCriteria.location"
@@ -111,7 +115,7 @@
           prepend-icon="mdi-plus"
           @click="
             {
-              ((issuesReportDialog = true), fetchEquipmentIdItems(['active']));
+              (openReportDialog(), fetchEquipmentIdItems(['active']));
             }
           "
         >
@@ -121,27 +125,29 @@
             <v-divider></v-divider>
             <v-card-text>
               <v-form>
-                <v-date-input
-                  label="対応日"
-                  v-model="initialDate"
-                  :rules="[rules.required]"
-                  @update:modelValue="selectReportedDate(initialDate)"
-                ></v-date-input>
                 <v-text-field
-                  label="対応者"
-                  disabled
-                  v-model="userName"
+                  label="対応日時"
+                  type="datetime-local"
+                  v-model="newReport.respondedAt"
                   :rules="[rules.required]"
+                  :error-messages="fieldErrors.respondedAt"
+                  prepend-icon="mdi-calendar-clock"
+                ></v-text-field>
+                <v-text-field
+                  label="報告者"
+                  disabled
+                  :model-value="userName"
                   prepend-icon="mdi-human-greeting-variant"
                 ></v-text-field>
                 <v-autocomplete
                   label="院内機器ID"
                   v-model="newReport.equipmentId"
-                  :rules="[rules.required]"
+                  hint="院内機器IDか製造番号のどちらかを入力してください。"
+                  persistent-hint
+                  clearable
                   prepend-icon="mdi-barcode-scan"
-                  @change=""
                   @click:prepend="dialog = true"
-                  :error="error"
+                  :error-messages="fieldErrors.equipmentId"
                   :items="equipmentIdItems"
                   :loading="loading"
                   no-data-text="該当データがありません。機器台帳から登録してください。"
@@ -182,18 +188,26 @@
                   </v-card>
                 </v-dialog>
                 <v-text-field
+                  label="製造番号"
+                  v-model="newReport.equipmentSerialNumber"
+                  hint="院内機器IDを選んだときは、空のままでも機器台帳の製造番号を記録します。"
+                  persistent-hint
+                  prepend-icon="mdi-numeric"
+                  :error-messages="fieldErrors.equipmentSerialNumber"
+                ></v-text-field>
+                <v-text-field
                   label="発生場所"
                   v-model="newReport.location"
                   prepend-icon="mdi-map-marker-radius-outline"
                   :rules="[rules.required]"
-                  :error="error"
+                  :error-messages="fieldErrors.location"
                 ></v-text-field>
                 <v-textarea
                   label="不具合トラブル内容"
                   v-model="newReport.description"
                   prepend-icon="mdi-pencil-plus"
                   :rules="[rules.required]"
-                  :error="error"
+                  :error-messages="fieldErrors.description"
                 ></v-textarea>
               </v-form>
             </v-card-text>
@@ -272,11 +286,12 @@
               <tr
                 v-bind="IssueEditActivaterProps"
                 class="clickable-table-row"
-                @click="fetchEquipmentDetail(item.equipmentId)"
+                @click="openIssueDetail(item)"
               >
-                <td>{{ item.reportedDate }}</td>
-                <td>{{ item.reporter }}</td>
+                <td>{{ formatRespondedAt(item.respondedAt) }}</td>
+                <td>{{ item.reporterName }}</td>
                 <td>{{ item.equipmentId }}</td>
+                <td>{{ item.equipmentSerialNumber }}</td>
                 <td>{{ item.location }}</td>
                 <td>{{ item.description }}</td>
               </tr></template
@@ -292,21 +307,21 @@
                   <div
                     class="inspection_detail_info"
                     style="min-width: 70vw"
-                    v-if="equipmentDetail"
+                    v-if="issueDetail"
                   >
                     <h3>基本データ</h3>
                     <v-row>
                       <v-col cols="12" md="6">
-                        <h4>対応日</h4>
-                        <p>{{ item.reportedDate }}</p>
+                        <h4>対応日時</h4>
+                        <p>{{ formatRespondedAt(issueDetail.respondedAt) }}</p>
                       </v-col>
                       <v-col cols="12" md="6">
                         <h4>発生場所</h4>
-                        <p>{{ item.location }}</p>
+                        <p>{{ issueDetail.location }}</p>
                       </v-col>
                       <v-col cols="12" md="6">
-                        <h4>対応者</h4>
-                        <p>{{ item.reporter }}</p>
+                        <h4>報告者</h4>
+                        <p>{{ issueDetail.reporterName }}</p>
                       </v-col>
                     </v-row>
                     <v-divider class="my-4"></v-divider>
@@ -314,30 +329,36 @@
                     <v-row>
                       <v-col cols="12" md="6">
                         <h4>機器種別</h4>
-                        <p>{{ equipmentDetail.equipmentType }}</p>
+                        <p>{{ equipmentDetail?.equipmentType }}</p>
                       </v-col>
                       <v-col cols="12" md="6">
                         <h4>機器名称</h4>
-                        <p>{{ equipmentDetail.equipmentName }}</p>
+                        <p>{{ issueDetail.equipmentName }}</p>
                       </v-col>
                       <v-col cols="12" md="6">
                         <h4>型番</h4>
-                        <p>{{ equipmentDetail.equipmentModel }}</p>
+                        <p>{{ equipmentDetail?.equipmentModel }}</p>
                       </v-col>
                       <v-col cols="12" md="6">
                         <h4>院内機器ID</h4>
-                        <p>{{ item.equipmentId }}</p>
+                        <p>{{ issueDetail.equipmentId }}</p>
                       </v-col>
                       <v-col cols="12" md="6">
                         <h4>シリアルナンバー</h4>
-                        <p>{{ equipmentDetail.equipmentSerialNumber }}</p>
+                        <!-- 製造番号を記録していない前の報告は、台帳の値を出す -->
+                        <p>
+                          {{
+                            issueDetail.equipmentSerialNumber ??
+                            equipmentDetail?.equipmentSerialNumber
+                          }}
+                        </p>
                       </v-col></v-row
                     >
                     <v-divider class="my-4"></v-divider>
                     <v-row>
                       <v-col cols="12" md="6">
                         <h4>不具合内容</h4>
-                        <p>{{ item.description }}</p>
+                        <p>{{ issueDetail.description }}</p>
                       </v-col></v-row
                     >
                   </div>
@@ -345,6 +366,7 @@
                 <v-divider></v-divider>
                 <v-card-actions>
                   <v-btn
+                    v-if="issueDetail?.deletable"
                     text="削除する"
                     append-icon="mdi-delete-empty-outline"
                     @click="historyDeleteDialog = true"
@@ -419,18 +441,28 @@
   </div>
 </template>
 <script setup lang="ts">
+import type { FetchError } from 'ofetch';
+import type { ApiError, FieldError, FieldErrorReason } from '~/types/api-error';
+
 interface IssueItem {
   issueId: string;
-  reportedDate: string;
-  reporter: string;
-  equipmentId: string;
-  location: string;
+  respondedAt: string;
+  reporterName: string;
+  equipmentId: string | null;
+  equipmentSerialNumber: string | null;
+  location: string | null;
   description: string;
 }
 
+interface IssueDetail extends IssueItem {
+  equipmentName: string | null;
+  createdAt: string | null;
+  deletable: boolean;
+}
+
 interface IssuesFilterCriteria {
-  reportedDate?: string;
   equipmentId?: string;
+  equipmentSerialNumber?: string;
   location?: string;
 }
 
@@ -447,9 +479,10 @@ interface EquipmentDetails {
 }
 
 interface NewIssueItem {
-  reportedDate: Date | string; //ToDo:タイムゾーン問題
-  reporter?: string;
-  equipmentId: string;
+  /** 日本時間の日付と時刻（例：2026-10-16T14:30） */
+  respondedAt: string;
+  equipmentId: string | null;
+  equipmentSerialNumber: string;
   location: string;
   description: string;
 }
@@ -477,27 +510,22 @@ const rules = reactive({
 });
 
 const headers = [
-  { title: '対応日', sortable: true, key: 'reportedDate' },
-  { title: '対応者', sortable: true, key: 'reporter' },
+  { title: '対応日時', sortable: true, key: 'respondedAt' },
+  { title: '報告者', sortable: true, key: 'reporterName' },
   { title: '院内機器ID', sortable: true, key: 'equipmentId' },
+  { title: '製造番号', sortable: true, key: 'equipmentSerialNumber' },
   { title: '発生場所', sortable: true, key: 'location' },
-  { title: '不具合内容', sortable: true, key: 'description' },
+  { title: '不具合内容', sortable: false, key: 'description' },
 ];
 
 // //フィルター機能
 const filterCriteriaDialog = ref(false);
-const initialDate = shallowRef(new Date());
-const reportedDate = shallowRef<Date | undefined>(undefined);
+const respondedDate = shallowRef<Date | undefined>(undefined);
 const filterCriteria = reactive<IssuesFilterCriteria>({
   equipmentId: '',
+  equipmentSerialNumber: '',
   location: '',
-  reportedDate: undefined,
 });
-
-const sortbyReportedDate = (date: Date | undefined) => {
-  // JSTの日付でフィルタするため、ブラウザのローカル日付(yyyy-MM-dd)を送る
-  filterCriteria.reportedDate = date ? format(date, 'yyyy-MM-dd') : '';
-};
 
 //機器IDのオートコンプリート
 const equipmentIdItems = ref<string[]>([]);
@@ -524,29 +552,62 @@ const fetchEquipmentIdItems = async (
   }
 };
 
-//機器の詳細データの取得
+//報告の詳細
+const issueDetail = ref<IssueDetail | null>(null);
 const equipmentDetail = ref<EquipmentDetails | null>(null);
-const fetchEquipmentDetail = async (equipmentId: string) => {
+let openedIssueId = '';
+const openIssueDetail = async ({ issueId, equipmentId }: IssueItem) => {
+  openedIssueId = issueId;
+  issueDetail.value = null;
+  equipmentDetail.value = null;
   loading.value = true;
+  await Promise.all([
+    fetchIssueDetail(issueId),
+    equipmentId ? fetchEquipmentDetail(issueId, equipmentId) : undefined,
+  ]);
+  if (openedIssueId === issueId) loading.value = false;
+};
+
+const fetchIssueDetail = async (issueId: string) => {
+  try {
+    const response = await $fetch<IssueDetail>(
+      `/api/v2/issues/${encodeURIComponent(issueId)}`,
+    );
+    // 待つ間に別の報告が開かれていたら捨てる
+    if (openedIssueId === issueId) issueDetail.value = response;
+  } catch (error) {
+    if (openedIssueId !== issueId) return;
+    alertMessage.value = getApiErrorMessage(
+      error,
+      'トラブル報告の詳細の取得中にエラーが発生しました。',
+    );
+    alertType.value = 'error';
+    showAlert.value = true;
+    console.error('[issue-details]Load error:', error);
+  }
+};
+
+//機器の詳細データの取得
+const fetchEquipmentDetail = async (issueId: string, equipmentId: string) => {
   try {
     const response = await $fetch<EquipmentDetails>(
       `/api/v2/equipment/id/${encodeURIComponent(equipmentId)}`,
     );
-    equipmentDetail.value = response;
+    if (openedIssueId === issueId) equipmentDetail.value = response;
   } catch (error) {
+    if (openedIssueId !== issueId) return;
     alertMessage.value = getApiErrorMessage(
       error,
       '機器の詳細データの取得中にエラーが発生しました。',
     );
     alertType.value = 'error';
     showAlert.value = true;
-    console.error('[equipment-details] DB Error:', error);
-  } finally {
-    loading.value = false;
+    console.error('[equipment-details]Load error:', error);
   }
 };
 
 import { format } from 'date-fns';
+import { formatInTimeZone } from 'date-fns-tz';
 //バーコードリーダー機能
 //今後機能変更予定
 import { QrcodeStream } from 'vue-qrcode-reader';
@@ -574,12 +635,12 @@ const clearFilter = () => {
       filterCriteria[key as keyof IssuesFilterCriteria] = undefined;
     }
   }
-  reportedDate.value = undefined;
+  respondedDate.value = undefined;
 };
 
 const issueItems = ref<IssueItem[]>([]);
 const totalItems = ref(0);
-const sortBy = ref<SortOption[]>([{ key: 'reportedDate', order: 'desc' }]);
+const sortBy = ref<SortOption[]>([{ key: 'respondedAt', order: 'desc' }]);
 const loadItems = async (
   page: number = 1,
   itemsPerPage: number = 10,
@@ -590,15 +651,19 @@ const loadItems = async (
   const { sortKey, sortOrder } = getSortOptions(sortBy);
   try {
     const response = await $fetch<{ items: IssueItem[]; total: number }>(
-      '/api/v2/issues/list',
+      '/api/v2/issues',
       {
-        method: 'POST',
-        body: {
+        query: {
           page,
           itemsPerPage,
-          sortRow: sortKey,
+          sortBy: sortKey,
           sortOrder,
-          filterCriteria: filterCriteria,
+          respondedDate:
+            respondedDate.value && format(respondedDate.value, 'yyyy-MM-dd'),
+          equipmentId: filterCriteria.equipmentId || undefined,
+          equipmentSerialNumber:
+            filterCriteria.equipmentSerialNumber || undefined,
+          location: filterCriteria.location || undefined,
         },
       },
     );
@@ -618,7 +683,7 @@ const loadItems = async (
 };
 
 const getSortOptions = (sortBy: SortOption[]) => {
-  const sortKey = sortBy.length ? sortBy[0].key : 'reportedDate';
+  const sortKey = sortBy.length ? sortBy[0].key : 'respondedAt';
   const sortOrder = sortBy.length ? sortBy[0].order : 'desc';
   return { sortKey, sortOrder };
 };
@@ -633,50 +698,78 @@ const handleUpdateOptions = (options: {
   loadItems(page, itemsPerPage, sortBy, filterCriteria);
 };
 
+const formatRespondedAt = (respondedAt: string) =>
+  formatInTimeZone(respondedAt, 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
+
 //新規報告ダイアログ
 const issuesReportDialog = ref(false);
-const selectReportedDate = (date: Date | undefined) => {
-  newReport.value.reportedDate = date ? date.toISOString() : '';
-};
+const getCurrentDateTime = () =>
+  formatInTimeZone(new Date(), 'Asia/Tokyo', "yyyy-MM-dd'T'HH:mm");
 
-const newReport = ref<NewIssueItem>({
-  reportedDate: initialDate.value,
-  reporter: userName.value,
-  equipmentId: '',
-  location: '',
-  description: '',
-});
-
-const resetForm = () => {
-  newReport.value = {
-    reportedDate: initialDate.value,
-    reporter: userName.value,
-    equipmentId: '',
+let initialRespondedAt = '';
+const createNewReport = (): NewIssueItem => {
+  initialRespondedAt = getCurrentDateTime();
+  return {
+    respondedAt: initialRespondedAt,
+    equipmentId: null,
+    equipmentSerialNumber: '',
     location: '',
     description: '',
   };
 };
+const newReport = ref(createNewReport());
+
+const openReportDialog = () => {
+  // 利用者が変えていなければ、開いた時点の日時に進める
+  if (newReport.value.respondedAt === initialRespondedAt) {
+    initialRespondedAt = getCurrentDateTime();
+    newReport.value.respondedAt = initialRespondedAt;
+  }
+  issuesReportDialog.value = true;
+};
+
+//入力欄ごとの誤り
+const FIELD_ERROR_MESSAGES: Partial<Record<FieldErrorReason, string>> = {
+  required: '入力必須項目です。',
+  too_big: '文字数が多すぎます。',
+  in_future: '未来の日時は入力できません。',
+  not_found: '機器台帳に登録されていません。',
+  equipment_inactive: '使用を終了した機器です。',
+  serial_number_mismatch: '機器台帳の製造番号と違います。',
+  multiple_matches:
+    '同じ製造番号の機器が複数あります。院内機器IDを入力してください。',
+};
+const fieldErrors = ref<Partial<Record<string, string>>>({});
+const showFieldErrors = (fields: FieldError[]) => {
+  fieldErrors.value = Object.fromEntries(
+    fields.map(({ field, reason }) => [
+      field,
+      FIELD_ERROR_MESSAGES[reason] ?? '入力内容に誤りがあります。',
+    ]),
+  );
+};
 
 //未入力バリデーション
 const confirmationDialog = ref(false);
-const error = ref(false);
 const checkIssuesReportRules = () => {
-  if (
-    !newReport.value.reportedDate ||
-    !newReport.value.reporter ||
-    !newReport.value.location ||
-    !newReport.value.description ||
-    !newReport.value.equipmentId
-  ) {
+  const report = newReport.value;
+  const hasEquipment =
+    report.equipmentId || report.equipmentSerialNumber.trim();
+  const emptyFields = [
+    ...(report.respondedAt ? [] : ['respondedAt']),
+    ...(hasEquipment ? [] : ['equipmentId', 'equipmentSerialNumber']),
+    ...(report.location ? [] : ['location']),
+    ...(report.description ? [] : ['description']),
+  ];
+  showFieldErrors(emptyFields.map((field) => ({ field, reason: 'required' })));
+
+  if (emptyFields.length > 0) {
     alertMessage.value = '空の入力必須項目があります。';
     alertType.value = 'error';
     showAlert.value = true;
-    error.value = true;
     return;
-  } else {
-    confirmationDialog.value = true;
-    error.value = false;
   }
+  confirmationDialog.value = true;
 };
 
 //新規報告
@@ -684,16 +777,25 @@ const saveIssueReport = async () => {
   try {
     await $fetch('/api/v2/issues', {
       method: 'POST',
-      body: newReport.value,
+      body: {
+        ...newReport.value,
+        // 端末の地域の設定に関わらず、入力を日本時間として送る
+        respondedAt: `${newReport.value.respondedAt}:00+09:00`,
+      },
     });
     loadItems();
     issuesReportDialog.value = false;
     confirmationDialog.value = false;
-    resetForm();
+    newReport.value = createNewReport();
     alertMessage.value = 'トラブル対応報告を保存しました。';
     alertType.value = 'success';
     showAlert.value = true;
   } catch (error) {
+    confirmationDialog.value = false;
+    const apiError = (error as FetchError<Partial<ApiError>>).data;
+    if (apiError?.code === 'INVALID_INPUT') {
+      showFieldErrors(apiError.details?.fields ?? []);
+    }
     alertMessage.value = getApiErrorMessage(
       error,
       'トラブル対応報告の保存中に問題が発生しました。内容を確認の上、再度確保存してください。',
@@ -711,9 +813,8 @@ const historyDelete = async (issueId: string) => {
   loading.value = true;
   disabled.value = true;
   try {
-    await $fetch('/api/v2/issues', {
+    await $fetch(`/api/v2/issues/${encodeURIComponent(issueId)}`, {
       method: 'DELETE',
-      body: { issueId },
     });
     alertMessage.value = 'トラブル対応履歴の削除が成功しました。';
     alertType.value = 'success';
@@ -721,7 +822,7 @@ const historyDelete = async (issueId: string) => {
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
-      'トラブル対応履歴の削除中に問題が発生しました。内容を確認した上で再度「保存」してください。',
+      'トラブル対応履歴の削除中に問題が発生しました。一覧を読み込み直して確かめてください。',
     );
     alertType.value = 'error';
     showAlert.value = true;
