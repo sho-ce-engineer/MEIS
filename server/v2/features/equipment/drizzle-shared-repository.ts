@@ -1,11 +1,10 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { equipmentLedger } from '~/server/db/schema';
-import type { EquipmentStatus } from './lib/list-candidates-request-schema';
 
 export interface SelectCandidateValuesParams {
   facilityCode: string;
-  equipmentStatus: EquipmentStatus[];
+  equipmentIsActive: boolean[];
   column:
     | 'equipmentId'
     | 'equipmentType'
@@ -17,7 +16,7 @@ export interface SelectCandidateValuesParams {
 /** 台帳の1つの列から、重複と空を除いた値を昇順で取り出す */
 export const selectCandidateValues = async ({
   facilityCode,
-  equipmentStatus,
+  equipmentIsActive,
   column,
   equipmentType,
 }: SelectCandidateValuesParams) => {
@@ -29,11 +28,7 @@ export const selectCandidateValues = async ({
     .where(
       and(
         eq(equipmentLedger.facilityCode, facilityCode),
-        // 稼働状況が空の機器は、activeとして扱う
-        inArray(
-          sql`coalesce(nullif(${equipmentLedger.equipmentStatus}, ''), 'active')`,
-          equipmentStatus,
-        ),
+        inArray(equipmentLedger.equipmentIsActive, equipmentIsActive),
         // nullとの比較は真にならないので、nullも除かれる
         ne(valueColumn, ''),
         equipmentType === undefined

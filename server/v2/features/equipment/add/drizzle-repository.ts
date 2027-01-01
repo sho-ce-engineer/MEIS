@@ -10,7 +10,7 @@ export interface InsertEquipmentRowParams {
   equipmentType?: string | null;
   facilityCode: string;
   acquisitionDate?: string | null;
-  equipmentStatus?: string | null;
+  equipmentIsActive?: boolean;
   equipmentNotes?: string | null;
   equipmentMaintenanceContract?: string | null;
   equipmentStorageLocation?: string | null;
@@ -25,7 +25,7 @@ export const insertEquipmentRow = async ({
   equipmentType,
   facilityCode,
   acquisitionDate,
-  equipmentStatus,
+  equipmentIsActive,
   equipmentNotes,
   equipmentMaintenanceContract,
   equipmentStorageLocation,
@@ -39,7 +39,7 @@ export const insertEquipmentRow = async ({
     equipmentType,
     facilityCode,
     acquisitionDate,
-    equipmentStatus,
+    equipmentIsActive,
     equipmentNotes,
     equipmentMaintenanceContract,
     equipmentStorageLocation,

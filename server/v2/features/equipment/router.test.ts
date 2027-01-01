@@ -172,7 +172,7 @@ describe.each([
     vi.clearAllMocks();
   });
 
-  it('稼働状況を省略した場合、activeだけを条件にした結果を200で返す', async () => {
+  it('稼働状況を省略した場合、稼働中だけを条件にした結果を200で返す', async () => {
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request(`${path}?${query}`);
 
@@ -181,14 +181,14 @@ describe.each([
     expect(mock).toHaveBeenCalledWith({
       ...params,
       facilityCode: 'FAC001',
-      equipmentStatus: ['active'],
+      equipmentIsActive: [true],
     });
   });
 
   it.each([
-    ['equipmentStatus=inactive', ['inactive']],
-    ['equipmentStatus=active&equipmentStatus=inactive', ['active', 'inactive']],
-  ])('稼働状況を%sで指定できる', async (statusQuery, equipmentStatus) => {
+    ['equipmentIsActive=false', [false]],
+    ['equipmentIsActive=true&equipmentIsActive=false', [true, false]],
+  ])('稼働状況を%sで指定できる', async (statusQuery, equipmentIsActive) => {
     const app = await buildAppWithFacilityCode('FAC001');
     const res = await app.request(`${path}?${query}&${statusQuery}`);
 
@@ -196,12 +196,16 @@ describe.each([
     expect(mock).toHaveBeenCalledWith({
       ...params,
       facilityCode: 'FAC001',
-      equipmentStatus,
+      equipmentIsActive,
     });
   });
 
   it.each([
-    ['決まった値に無い稼働状況', 'equipmentStatus=retired', 'equipmentStatus'],
+    [
+      '決まった値に無い稼働状況',
+      'equipmentIsActive=active',
+      'equipmentIsActive',
+    ],
     ['決まりに無い条件', 'search=A', 'search'],
   ])('%sの場合、400になる', async (_, invalidQuery, field) => {
     const app = await buildAppWithFacilityCode('FAC001');

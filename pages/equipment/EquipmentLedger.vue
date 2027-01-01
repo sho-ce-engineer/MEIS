@@ -112,11 +112,11 @@
                 ></v-text-field>
                 <v-select
                   label="稼働状況"
-                  :items="['active', 'inactive']"
-                  v-model="filterCriteria.equipmentStatus"
+                  :items="equipmentIsActiveItems"
+                  v-model="filterCriteria.equipmentIsActive"
                   variant="underlined"
                   clearable
-                  @click:clear="filterCriteria.equipmentStatus = undefined"
+                  @click:clear="filterCriteria.equipmentIsActive = undefined"
                 ></v-select>
                 <v-select
                   label="保守契約加入状況"
@@ -211,9 +211,8 @@
                 ></v-text-field>
                 <v-select
                   label="稼働状況"
-                  :items="['active', 'inactive']"
-                  v-model="newItem.equipmentStatus"
-                  :rules="[rules.required]"
+                  :items="equipmentIsActiveItems"
+                  v-model="newItem.equipmentIsActive"
                 ></v-select>
                 <v-select
                   label="保守契約加入状況"
@@ -333,9 +332,8 @@
                     ></v-text-field>
                     <v-select
                       label="稼働状況"
-                      :items="['active', 'inactive']"
-                      v-model="editingItem.equipmentStatus"
-                      :rules="[rules.required]"
+                      :items="equipmentIsActiveItems"
+                      v-model="editingItem.equipmentIsActive"
                     ></v-select>
                     <v-select
                       label="保守契約加入状況"
@@ -395,7 +393,7 @@ interface EquipmentLedgerItem {
   equipmentName: string;
   equipmentModel: string;
   equipmentSerialNumber: string;
-  equipmentStatus: string;
+  equipmentIsActive: boolean;
   acquisitionDate: string | null;
   equipmentStorageLocation?: string;
   equipmentNotes?: string;
@@ -409,7 +407,7 @@ interface EquipmentFilterCriteria {
   equipmentName?: string;
   equipmentModel?: string;
   equipmentSerialNumber?: string;
-  equipmentStatus?: string;
+  equipmentIsActive?: boolean;
   equipmentMaintenanceContract?: string;
 }
 
@@ -426,7 +424,7 @@ interface NewEquipmentPayload {
   equipmentModel: string;
   equipmentSerialNumber: string;
   equipmentStorageLocation?: string;
-  equipmentStatus: string;
+  equipmentIsActive: boolean;
   equipmentMaintenanceContract: string;
   acquisitionDate: string | Date | null;
   equipmentNotes?: string;
@@ -462,6 +460,11 @@ const rules = reactive({
     '半角英数字とハイフンのみ使用できます。',
 });
 
+const equipmentIsActiveItems = [
+  { title: '稼働中', value: true },
+  { title: '使用終了', value: false },
+];
+
 const headers = [
   { title: '院内管理ID', sortable: true, key: 'equipmentId' },
   { title: '機器種別', sortable: true, key: 'equipmentType' },
@@ -481,7 +484,7 @@ const filterCriteria = reactive<EquipmentFilterCriteria>({
   equipmentName: '',
   equipmentModel: '',
   equipmentSerialNumber: '',
-  equipmentStatus: 'active',
+  equipmentIsActive: true,
   equipmentMaintenanceContract: '',
 });
 
@@ -493,7 +496,7 @@ const fetchEquipmentIdItems = async () => {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/ids',
       // 使わなくなった機器も絞り込めるように、候補に含める
-      { query: { equipmentStatus: ['active', 'inactive'] } },
+      { query: { equipmentIsActive: [true, false] } },
     );
     equipmentIdItems.value = response.items;
   } catch (error) {
@@ -517,7 +520,7 @@ const fetchEquipmentTypes = async () => {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/types',
       // 使わなくなった機器も絞り込めるように、候補に含める
-      { query: { equipmentStatus: ['active', 'inactive'] } },
+      { query: { equipmentIsActive: [true, false] } },
     );
     equipmentTypeItems.value = response.items;
   } catch (error) {
@@ -541,7 +544,7 @@ const fetchEquipmentManufacture = async () => {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/manufacturers',
       // 使わなくなった機器も絞り込めるように、候補に含める
-      { query: { equipmentStatus: ['active', 'inactive'] } },
+      { query: { equipmentIsActive: [true, false] } },
     );
     equipmentManufacturerItems.value = response.items;
   } catch (error) {
@@ -673,7 +676,7 @@ const newItem = ref<NewEquipmentPayload>({
   equipmentModel: '',
   equipmentSerialNumber: '',
   equipmentStorageLocation: '',
-  equipmentStatus: 'active',
+  equipmentIsActive: true,
   equipmentMaintenanceContract: '',
   acquisitionDate: null,
   equipmentNotes: '',
@@ -687,7 +690,7 @@ const resetForm = () => {
     equipmentModel: '',
     equipmentSerialNumber: '',
     equipmentStorageLocation: '',
-    equipmentStatus: 'active',
+    equipmentIsActive: true,
     equipmentMaintenanceContract: '',
     acquisitionDate: null,
     equipmentNotes: '',

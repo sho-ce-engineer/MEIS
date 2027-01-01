@@ -15,7 +15,7 @@ const newEquipment = {
   equipmentSerialNumber: 'SN-001',
   equipmentType: 'シリンジポンプ',
   acquisitionDate: '2024-04-01',
-  equipmentStatus: 'active',
+  equipmentIsActive: true,
   equipmentMaintenanceContract: '加入',
 };
 
@@ -148,7 +148,7 @@ describe('台帳の一覧', () => {
     expect(
       await listLedgerIds({
         filterCriteria: {
-          equipmentStatus: '',
+          equipmentIsActive: null,
           equipmentMaintenanceContract: null,
         },
       }),
@@ -159,32 +159,32 @@ describe('台帳の一覧', () => {
 describe('台帳の、決まった値から選ぶ項目の絞り込み', () => {
   beforeEach(async () => {
     const equipment = [
-      ['ME-001', 'active', '加入'],
-      ['ME-002', 'active', '未加入'],
-      ['ME-003', 'inactive', '加入'],
-      ['ME-004', 'inactive', '未加入'],
+      ['ME-001', true, '加入'],
+      ['ME-002', true, '未加入'],
+      ['ME-003', false, '加入'],
+      ['ME-004', false, '未加入'],
     ] as const;
     for (const [
       equipmentId,
-      equipmentStatus,
+      equipmentIsActive,
       equipmentMaintenanceContract,
     ] of equipment) {
       await addEquipment(db, {
         equipmentId,
         facilityCode: 'A',
-        equipmentStatus,
+        equipmentIsActive,
         equipmentMaintenanceContract,
       });
     }
   });
 
   it.each([
-    [{ equipmentStatus: 'active' }, ['ME-001', 'ME-002']],
-    [{ equipmentStatus: 'inactive' }, ['ME-003', 'ME-004']],
+    [{ equipmentIsActive: true }, ['ME-001', 'ME-002']],
+    [{ equipmentIsActive: false }, ['ME-003', 'ME-004']],
     [{ equipmentMaintenanceContract: '加入' }, ['ME-001', 'ME-003']],
     [{ equipmentMaintenanceContract: '未加入' }, ['ME-002', 'ME-004']],
     [
-      { equipmentStatus: 'active', equipmentMaintenanceContract: '加入' },
+      { equipmentIsActive: true, equipmentMaintenanceContract: '加入' },
       ['ME-001'],
     ],
   ])('%oは、値が完全に一致する機器だけになる', async (filterCriteria, expected) => {
@@ -259,6 +259,38 @@ describe('機器の更新', () => {
   });
 });
 
+describe('稼働状況の入力', () => {
+  it('省略して登録すると、稼働中になる', async () => {
+    const { equipmentIsActive: _, ...body } = newEquipment;
+    await request('POST', '/equipment/add', { as: 'userA', body });
+
+    expect((await listLedger()).items[0]?.equipmentIsActive).toBe(true);
+  });
+
+  it('使用終了に更新でき、省略した更新では変わらない', async () => {
+    await addEquipment(db, { equipmentId: 'ME-001', facilityCode: 'A' });
+    const { equipmentIsActive: _, ...rest } = newEquipment;
+    for (const updatedItem of [{ ...rest, equipmentIsActive: false }, rest]) {
+      const { status } = await request('PUT', '/equipment/update', {
+        as: 'userA',
+        body: { updatedItem },
+      });
+      expect(status).toBe(204);
+      expect((await listLedger()).items[0]?.equipmentIsActive).toBe(false);
+    }
+  });
+
+  it.each(['active', '', null])('%oは400になる', async (equipmentIsActive) => {
+    const { status } = await request('POST', '/equipment/add', {
+      as: 'userA',
+      body: { ...newEquipment, equipmentIsActive },
+    });
+
+    expect(status).toBe(400);
+    expect(await listLedgerIds()).toEqual([]);
+  });
+});
+
 describe('機器の取り込み', () => {
   it('登録済みの院内管理IDは上書きせずに飛ばし、残りを登録する', async () => {
     await addEquipment(db, {
@@ -319,12 +351,12 @@ describe('1件の取得', () => {
     expect(body).toEqual(equipment);
   });
 
-  it('inactiveの機器と、空の項目がある機器も返す', async () => {
+  it('使用終了の機器と、空の項目がある機器も返す', async () => {
     await db.insert(equipmentLedger).values({
       equipmentId: 'ME-001',
       facilityCode: 'A',
       equipmentName: '名前だけの機器',
-      equipmentStatus: 'inactive',
+      equipmentIsActive: false,
     });
 
     const { body } = await request('GET', '/equipment/id/ME-001', {
@@ -339,7 +371,7 @@ describe('1件の取得', () => {
       equipmentSerialNumber: null,
       equipmentType: null,
       acquisitionDate: null,
-      equipmentStatus: 'inactive',
+      equipmentIsActive: false,
       equipmentNotes: null,
       equipmentMaintenanceContract: null,
       equipmentStorageLocation: null,
@@ -465,37 +497,35 @@ describe('入力の候補', () => {
     expect(await listCandidates(path)).toEqual({ items: [] });
   });
 
-  it('稼働状況で絞り込み、省略するとactiveだけになる', async () => {
-    for (const [equipmentId, equipmentStatus] of [
-      ['active', 'active'],
-      ['inactive', 'inactive'],
-      // 稼働状況が空の機器は、activeとして扱う
-      ['null', null],
-      ['empty', ''],
+  it('稼働状況で絞り込み、省略すると稼働中だけになる', async () => {
+    for (const [equipmentId, equipmentIsActive] of [
+      ['ME-001', true],
+      ['ME-002', false],
     ] as const) {
       await addEquipment(db, {
         equipmentId,
         facilityCode: 'A',
-        equipmentStatus,
+        equipmentIsActive,
         equipmentType: `種別-${equipmentId}`,
         equipmentManufacturer: `メーカー-${equipmentId}`,
       });
     }
 
-    const ACTIVE = ['active', 'empty', 'null'];
-    const both = 'equipmentStatus=active&equipmentStatus=inactive';
-    expect(await listCandidates('/equipment/ids')).toEqual({ items: ACTIVE });
+    const both = 'equipmentIsActive=true&equipmentIsActive=false';
+    expect(await listCandidates('/equipment/ids')).toEqual({
+      items: ['ME-001'],
+    });
     expect(
-      await listCandidates('/equipment/ids?equipmentStatus=inactive'),
-    ).toEqual({ items: ['inactive'] });
+      await listCandidates('/equipment/ids?equipmentIsActive=false'),
+    ).toEqual({ items: ['ME-002'] });
     expect(await listCandidates(`/equipment/ids?${both}`)).toEqual({
-      items: ['active', 'empty', 'inactive', 'null'],
+      items: ['ME-001', 'ME-002'],
     });
     expect(await listCandidates('/equipment/types')).toEqual({
-      items: ACTIVE.map((id) => `種別-${id}`),
+      items: ['種別-ME-001'],
     });
     expect(await listCandidates('/equipment/manufacturers')).toEqual({
-      items: ACTIVE.map((id) => `メーカー-${id}`),
+      items: ['メーカー-ME-001'],
     });
   });
 
@@ -504,20 +534,20 @@ describe('入力の候補', () => {
     await addEquipment(db, {
       equipmentId: 'ME-002',
       facilityCode: 'A',
-      equipmentStatus: 'inactive',
+      equipmentIsActive: false,
       equipmentModel: 'TE-112',
     });
 
     expect(await listCandidates(MODELS_PATH)).toEqual({ items: ['TE-171'] });
     expect(
-      await listCandidates(`${MODELS_PATH}&equipmentStatus=inactive`),
+      await listCandidates(`${MODELS_PATH}&equipmentIsActive=false`),
     ).toEqual({ items: ['TE-112'] });
   });
 
   it('決まった値に無い稼働状況は、400になる', async () => {
     const { status, body } = await request(
       'GET',
-      '/equipment/ids?equipmentStatus=retired',
+      '/equipment/ids?equipmentIsActive=active',
       { as: 'userA' },
     );
 

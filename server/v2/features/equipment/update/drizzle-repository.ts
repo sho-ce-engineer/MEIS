@@ -11,7 +11,7 @@ export interface UpdateEquipmentRowParams {
   equipmentType?: string | null;
   facilityCode: string;
   acquisitionDate?: string | null;
-  equipmentStatus?: string | null;
+  equipmentIsActive?: boolean;
   equipmentNotes?: string | null;
   equipmentMaintenanceContract?: string | null;
   equipmentStorageLocation?: string | null;
@@ -26,7 +26,7 @@ export const updateEquipmentRow = async ({
   equipmentType,
   facilityCode,
   acquisitionDate,
-  equipmentStatus,
+  equipmentIsActive,
   equipmentNotes,
   equipmentMaintenanceContract,
   equipmentStorageLocation,
@@ -40,7 +40,7 @@ export const updateEquipmentRow = async ({
       equipmentSerialNumber,
       equipmentType,
       acquisitionDate,
-      equipmentStatus,
+      equipmentIsActive,
       equipmentNotes,
       equipmentMaintenanceContract,
       equipmentStorageLocation,

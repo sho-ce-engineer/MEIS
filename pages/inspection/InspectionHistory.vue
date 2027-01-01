@@ -426,7 +426,7 @@ const fetchEquipmentTypes = async () => {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/types',
       // 使わなくなった機器も絞り込めるように、候補に含める
-      { query: { equipmentStatus: ['active', 'inactive'] } },
+      { query: { equipmentIsActive: [true, false] } },
     );
     equipmentTypeItems.value = response.items;
   } catch (error) {
@@ -448,7 +448,7 @@ const fetchEquipmentIdItems = async () => {
     const response = await $fetch<{ items: string[] }>(
       '/api/v2/equipment/ids',
       // 使わなくなった機器も絞り込めるように、候補に含める
-      { query: { equipmentStatus: ['active', 'inactive'] } },
+      { query: { equipmentIsActive: [true, false] } },
     );
     equipmentIdItems.value = response.items;
   } catch (error) {

@@ -6,5 +6,8 @@ export const listEquipmentRequestSchema = z.object({
   sortRow: z.string().optional(),
   sortOrder: z.string().optional(),
   search: z.string().optional(),
-  filterCriteria: z.record(z.string(), z.string().nullable()).optional(),
+  filterCriteria: z
+    .object({ equipmentIsActive: z.boolean().nullable().optional() })
+    .catchall(z.string().nullable())
+    .optional(),
 });

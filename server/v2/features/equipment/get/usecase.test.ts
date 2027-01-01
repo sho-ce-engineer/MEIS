@@ -14,7 +14,7 @@ const row = {
   equipmentSerialNumber: 'SN-12345',
   equipmentType: '人工呼吸器',
   acquisitionDate: '2024-11-08 15:00:00+00',
-  equipmentStatus: 'active',
+  equipmentIsActive: true,
   equipmentNotes: null,
   equipmentMaintenanceContract: null,
   equipmentStorageLocation: null,

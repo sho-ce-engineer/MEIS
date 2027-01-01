@@ -11,7 +11,7 @@ const baseParams = {
   sortRow: 'equipmentId' as const,
   sortOrder: 'asc' as const,
   search: 'ポンプ',
-  filterCriteria: { equipmentStatus: 'active' },
+  filterCriteria: { equipmentIsActive: true },
 };
 
 const row = {
@@ -21,7 +21,7 @@ const row = {
   equipmentName: '人工呼吸器A',
   equipmentModel: 'VT100',
   equipmentSerialNumber: 'SN001',
-  equipmentStatus: 'active',
+  equipmentIsActive: true,
   acquisitionDate: '2024-11-08 15:00:00+00',
   equipmentMaintenanceContract: null,
 };
@@ -45,7 +45,7 @@ describe('listEquipment', () => {
       equipmentName: '人工呼吸器A',
       equipmentModel: 'VT100',
       equipmentSerialNumber: 'SN001',
-      equipmentStatus: 'active',
+      equipmentIsActive: true,
       acquisitionDate: '2024-11-09',
       equipmentMaintenanceContract: null,
     });
@@ -70,7 +70,7 @@ describe('listEquipment', () => {
     expect(countEquipmentRows).toHaveBeenCalledWith({
       facilityCode: 'FAC001',
       search: 'ポンプ',
-      filterCriteria: { equipmentStatus: 'active' },
+      filterCriteria: { equipmentIsActive: true },
     });
   });
 

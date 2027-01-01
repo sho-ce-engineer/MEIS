@@ -6,7 +6,7 @@ vi.mock('../drizzle-shared-repository');
 
 const baseParams = {
   facilityCode: 'FAC001',
-  equipmentStatus: ['active' as const],
+  equipmentIsActive: [true],
 };
 
 describe('listEquipmentTypes', () => {
