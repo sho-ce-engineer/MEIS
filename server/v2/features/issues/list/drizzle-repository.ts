@@ -1,98 +1,91 @@
-import { and, asc, count, desc, eq, ilike, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, sql } from 'drizzle-orm';
 import { getDb } from '~/server/db';
-import { issues } from '~/server/db/schema';
+import { issues, users } from '~/server/db/schema';
 
 const sortColumnMap = {
-  reportedDate: issues.reportedDate,
-  reporter: issues.reporter,
+  respondedAt: issues.respondedAt,
+  reporterName: users.userName,
   equipmentId: issues.equipmentId,
+  equipmentSerialNumber: issues.equipmentSerialNumber,
   location: issues.location,
-  description: issues.description,
 } as const;
 
-export type SortRow = keyof typeof sortColumnMap;
-export type SortOrder = 'asc' | 'desc';
-
-export interface FilterCriteria {
-  reportedDate?: string;
+interface IssueConditions {
+  facilityCode: string;
+  /** 日本時間の日付（例：2026-10-16） */
+  respondedDate?: string;
   equipmentId?: string;
+  equipmentSerialNumber?: string;
   location?: string;
 }
 
-export interface SelectIssueRowsParams {
+export interface SelectIssueRowsParams extends IssueConditions {
   page: number;
   itemsPerPage: number;
-  sortRow: SortRow;
-  sortOrder: SortOrder;
-  filterCriteria: FilterCriteria;
-  facilityCode: string;
+  sortBy: keyof typeof sortColumnMap;
+  sortOrder: 'asc' | 'desc';
 }
-
-const buildFilterConditions = (filterCriteria: FilterCriteria): SQL[] => {
-  const conditions: SQL[] = [];
-
-  if (filterCriteria.reportedDate) {
-    conditions.push(
-      sql`(${issues.reportedDate} AT TIME ZONE 'Asia/Tokyo')::date = ${filterCriteria.reportedDate}`,
-    );
-  }
-  if (filterCriteria.equipmentId) {
-    conditions.push(
-      ilike(issues.equipmentId, `%${filterCriteria.equipmentId}%`),
-    );
-  }
-  if (filterCriteria.location) {
-    conditions.push(ilike(issues.location, `%${filterCriteria.location}%`));
-  }
-
-  return conditions;
-};
-
-type CountIssueRowsParams = Pick<
-  SelectIssueRowsParams,
-  'facilityCode' | 'filterCriteria'
->;
 
 const buildWhereCondition = ({
   facilityCode,
-  filterCriteria,
-}: CountIssueRowsParams) =>
+  respondedDate,
+  equipmentId,
+  equipmentSerialNumber,
+  location,
+}: IssueConditions) =>
   and(
     eq(issues.facilityCode, facilityCode),
-    ...buildFilterConditions(filterCriteria),
+    respondedDate
+      ? sql`(${issues.respondedAt} AT TIME ZONE 'Asia/Tokyo')::date = ${respondedDate}`
+      : undefined,
+    equipmentId ? ilike(issues.equipmentId, `%${equipmentId}%`) : undefined,
+    equipmentSerialNumber
+      ? ilike(issues.equipmentSerialNumber, `%${equipmentSerialNumber}%`)
+      : undefined,
+    location ? ilike(issues.location, `%${location}%`) : undefined,
   );
 
 export const selectIssueRows = async ({
   page,
   itemsPerPage,
-  sortRow,
+  sortBy,
   sortOrder,
-  filterCriteria,
-  facilityCode,
+  ...conditions
 }: SelectIssueRowsParams) => {
   const orderFn = sortOrder === 'asc' ? asc : desc;
 
-  return getDb()
-    .select({
-      issueId: issues.issueId,
-      reportedDate: issues.reportedDate,
-      reporter: issues.reporter,
-      equipmentId: issues.equipmentId,
-      location: issues.location,
-      description: issues.description,
-    })
-    .from(issues)
-    .where(buildWhereCondition({ facilityCode, filterCriteria }))
-    .orderBy(orderFn(sortColumnMap[sortRow]))
-    .limit(itemsPerPage)
-    .offset((page - 1) * itemsPerPage);
+  return (
+    getDb()
+      .select({
+        issueId: issues.issueId,
+        respondedAt: issues.respondedAt,
+        reporterName: users.userName,
+        equipmentId: issues.equipmentId,
+        equipmentSerialNumber: issues.equipmentSerialNumber,
+        location: issues.location,
+        description: issues.description,
+      })
+      .from(issues)
+      .innerJoin(
+        users,
+        and(
+          eq(users.userId, issues.reporterUserId),
+          eq(users.facilityCode, issues.facilityCode),
+        ),
+      )
+      .where(buildWhereCondition(conditions))
+      // 同じ値の中の順番も決めて、ページをまたいだ重複と抜けを防ぐ
+      .orderBy(orderFn(sortColumnMap[sortBy]), asc(issues.issueId))
+      .limit(itemsPerPage)
+      .offset((page - 1) * itemsPerPage)
+  );
 };
 
-export const countIssueRows = async (params: CountIssueRowsParams) => {
+export const countIssueRows = async (conditions: IssueConditions) => {
   const [countRow] = await getDb()
     .select({ total: count() })
     .from(issues)
-    .where(buildWhereCondition(params));
+    .where(buildWhereCondition(conditions));
 
   return countRow?.total ?? 0;
 };

@@ -9,7 +9,7 @@ export const countTodayIssueRows = async (facilityCode: string) => {
     .where(
       and(
         eq(issues.facilityCode, facilityCode),
-        sql`(${issues.reportedDate} AT TIME ZONE 'Asia/Tokyo')::date
+        sql`(${issues.respondedAt} AT TIME ZONE 'Asia/Tokyo')::date
           = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Tokyo')::date`,
       ),
     );

@@ -287,15 +287,20 @@ export const issues = pgTable(
   'issues',
   {
     issueId: varchar('issue_id', { length: 50 }).primaryKey().notNull(),
-    reportedDate: timestamp('reported_date', {
+    respondedAt: timestamp('responded_at', {
       withTimezone: true,
       mode: 'string',
     }).notNull(),
-    reporter: varchar({ length: 255 }).notNull(),
+    reporterUserId: varchar('reporter_user_id', { length: 50 }).notNull(),
     facilityCode: varchar('facility_code', { length: 50 }).notNull(),
-    equipmentId: varchar('equipment_id', { length: 50 }).notNull(),
+    equipmentId: varchar('equipment_id', { length: 50 }),
+    equipmentSerialNumber: varchar('equipment_serial_number', { length: 100 }),
     location: varchar({ length: 255 }),
     description: text().notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'string',
+    }).default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     foreignKey({
@@ -310,6 +315,11 @@ export const issues = pgTable(
         equipmentLedger.facilityCode,
       ],
       name: 'fk_equipment_id',
+    }),
+    foreignKey({
+      columns: [table.reporterUserId, table.facilityCode],
+      foreignColumns: [users.userId, users.facilityCode],
+      name: 'issues_reporter_user_id_facility_code_fkey',
     }),
   ],
 );

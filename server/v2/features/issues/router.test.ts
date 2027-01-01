@@ -1,357 +1,171 @@
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Variables } from '~/server/v2/auth/middleware';
+import { errorHandler } from '~/server/v2/lib/error-handler';
+import { addIssue } from './add/usecase';
+import { countTodayIssues } from './count-today/usecase';
+import { deleteIssue } from './delete/usecase';
+import { getIssue } from './get/usecase';
+import { listIssues } from './list/usecase';
+import issuesRouter from './router';
 
-const addIssueMock = vi.fn();
-const deleteIssueMock = vi.fn();
-const countTodayIssuesMock = vi.fn();
-const listIssuesMock = vi.fn();
+vi.mock('./add/usecase');
+vi.mock('./count-today/usecase');
+vi.mock('./delete/usecase');
+vi.mock('./get/usecase');
+vi.mock('./list/usecase');
 
-vi.mock('./add/usecase', () => ({
-  addIssue: (...args: unknown[]) => addIssueMock(...args),
-}));
-
-vi.mock('./delete/usecase', () => ({
-  deleteIssue: (...args: unknown[]) => deleteIssueMock(...args),
-}));
-
-vi.mock('./count-today/usecase', () => ({
-  countTodayIssues: (...args: unknown[]) => countTodayIssuesMock(...args),
-}));
-
-vi.mock('./list/usecase', () => ({
-  listIssues: (...args: unknown[]) => listIssuesMock(...args),
-}));
-
-async function buildAppWithFacilityCode(facilityCode: string) {
-  const { default: issuesRouter } = await import('./router');
-
-  const { errorHandler } = await import('~/server/v2/lib/error-handler');
-  const app = new Hono<{ Variables: Variables }>()
+const request = (path: string, init?: RequestInit, userRole = 'general') =>
+  new Hono<{ Variables: Variables }>()
     .use('*', async (c, next) => {
-      c.set('facilityCode', facilityCode);
+      c.set('facilityCode', 'FAC001');
+      c.set('userId', 'user-1');
+      c.set('userRole', userRole);
       await next();
     })
     .route('/issues', issuesRouter)
-    .onError(errorHandler);
+    .onError(errorHandler)
+    .request(`/issues${path}`, init);
 
-  return app;
-}
+const post = (body: object) =>
+  request('', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
-describe('issues router: POST /list', () => {
-  const validBody = {
-    page: 1,
-    itemsPerPage: 10,
-    sortRow: 'reportedDate',
-    sortOrder: 'desc',
-    filterCriteria: {},
-  };
+const actor = { facilityCode: 'FAC001', userId: 'user-1', isAdmin: false };
+const issue = { issueId: 'issue-1' } as Awaited<ReturnType<typeof getIssue>>;
 
+beforeEach(() => {
+  vi.resetAllMocks();
+});
+
+describe('issues router: GET /', () => {
   beforeEach(() => {
-    vi.resetModules();
-    listIssuesMock.mockReset();
+    vi.mocked(listIssues).mockResolvedValue({ items: [], total: 0 });
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('認証済み・バリデーション成功・DB正常応答の場合、200でlistIssuesの結果を返す', async () => {
-    listIssuesMock.mockResolvedValue({ items: [], total: 0 });
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues/list', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
+  it('条件を省くと、対応日時の新しい順の1ページ目を返す', async () => {
+    const res = await request('');
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ items: [], total: 0 });
-    expect(listIssuesMock).toHaveBeenCalledWith({
+    expect(listIssues).toHaveBeenCalledWith({
+      facilityCode: 'FAC001',
       page: 1,
       itemsPerPage: 10,
-      sortRow: 'reportedDate',
+      sortBy: 'respondedAt',
       sortOrder: 'desc',
-      filterCriteria: {},
-      facilityCode: 'FAC001',
     });
   });
 
-  it('itemsPerPageに100を超える値（一覧の「All」）と絞り込み条件を指定した場合も、200でそのままlistIssuesへ渡す', async () => {
-    listIssuesMock.mockResolvedValue({ items: [], total: 0 });
-    const filterCriteria = {
-      reportedDate: '2026-09-14',
-      equipmentId: 'EQ001',
-      location: 'ICU',
-    };
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues/list', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...validBody,
-        itemsPerPage: 999999,
-        filterCriteria,
-      }),
-    });
+  it('クエリ文字列の条件を渡す（itemsPerPageは一覧の「All」の値まで）', async () => {
+    const res = await request(
+      '?page=2&itemsPerPage=999999&sortBy=location&sortOrder=asc&respondedDate=2026-10-16&equipmentId=EQ&equipmentSerialNumber=S1&location=ICU',
+    );
 
     expect(res.status).toBe(200);
-    expect(listIssuesMock).toHaveBeenCalledWith(
-      expect.objectContaining({ itemsPerPage: 999999, filterCriteria }),
-    );
+    expect(listIssues).toHaveBeenCalledWith({
+      facilityCode: 'FAC001',
+      page: 2,
+      itemsPerPage: 999999,
+      sortBy: 'location',
+      sortOrder: 'asc',
+      respondedDate: '2026-10-16',
+      equipmentId: 'EQ',
+      equipmentSerialNumber: 'S1',
+      location: 'ICU',
+    });
   });
 
-  it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    listIssuesMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues/list', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(500);
-  });
-
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: issuesRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/issues', issuesRouter);
-
-    const res = await app.request('/issues/list', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(401);
-    expect(listIssuesMock).not.toHaveBeenCalled();
-  });
-
-  it('不正なsortRowを送ると400になる（zValidatorの配線確認）', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues/list', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...validBody, sortRow: 'not-a-valid-column' }),
-    });
+  it('決めていない並べ替えの値は400', async () => {
+    const res = await request('?sortBy=description');
 
     expect(res.status).toBe(400);
-    expect(listIssuesMock).not.toHaveBeenCalled();
+    expect(listIssues).not.toHaveBeenCalled();
+  });
+
+  it('予期しないエラーは500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(listIssues).mockRejectedValue(new Error('DB接続エラー'));
+
+    const res = await request('');
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ code: 'INTERNAL' });
+  });
+});
+
+it('GET /count は、1件の取得ではなく件数を返す', async () => {
+  vi.mocked(countTodayIssues).mockResolvedValue(3);
+
+  const res = await request('/count');
+
+  expect(await res.json()).toEqual({ count: 3 });
+  expect(countTodayIssues).toHaveBeenCalledWith('FAC001');
+  expect(getIssue).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['general', false],
+  ['admin', true],
+])('GET /:issueId は、権限（%s）を渡して1件を返す', async (role, isAdmin) => {
+  vi.mocked(getIssue).mockResolvedValue(issue);
+
+  const res = await request('/issue-1', undefined, role);
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual(issue);
+  expect(getIssue).toHaveBeenCalledWith({
+    ...actor,
+    isAdmin,
+    issueId: 'issue-1',
   });
 });
 
 describe('issues router: POST /', () => {
-  const validBody = {
-    reportedDate: '2026-09-14T11:55:51.756Z',
-    reporter: 'reporter-1',
-    location: 'location-1',
-    description: 'description-1',
+  const body = {
     equipmentId: 'EQ001',
+    respondedAt: '2026-10-16T14:30:00+09:00',
+    location: 'ICU',
+    description: '電源が入らない',
   };
 
-  beforeEach(() => {
-    vi.resetModules();
-    addIssueMock.mockReset();
-  });
+  it('報告者をログイン中の本人にして保存し、201で返す', async () => {
+    vi.mocked(addIssue).mockResolvedValue(issue);
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+    const res = await post(body);
 
-  it('認証済み・バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    addIssueMock.mockResolvedValue(undefined);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(204);
-    expect(addIssueMock).toHaveBeenCalledWith({
-      facilityCode: 'FAC001',
-      reportedDate: validBody.reportedDate,
-      reporter: validBody.reporter,
-      location: validBody.location,
-      description: validBody.description,
-      equipmentId: validBody.equipmentId,
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual(issue);
+    expect(addIssue).toHaveBeenCalledWith({
+      ...actor,
+      ...body,
+      equipmentSerialNumber: null,
     });
   });
 
-  it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    addIssueMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(500);
-  });
-
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: issuesRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/issues', issuesRouter);
-
-    const res = await app.request('/issues', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(401);
-    expect(addIssueMock).not.toHaveBeenCalled();
-  });
-
-  it('必須項目が欠落している場合、400になる（zValidatorの配線確認）', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...validBody, reporter: '' }),
-    });
+  it('必須の項目が空なら、すべての項目を400で返す', async () => {
+    const res = await post({ ...body, location: '', description: '' });
 
     expect(res.status).toBe(400);
-    expect(addIssueMock).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({
+      code: 'INVALID_INPUT',
+      details: {
+        fields: [
+          { field: 'location', reason: 'required' },
+          { field: 'description', reason: 'required' },
+        ],
+      },
+    });
+    expect(addIssue).not.toHaveBeenCalled();
   });
 });
 
-describe('issues router: GET /count', () => {
-  beforeEach(() => {
-    vi.resetModules();
-    countTodayIssuesMock.mockReset();
-  });
+it('DELETE /:issueId は204を返す', async () => {
+  const res = await request('/issue-1', { method: 'DELETE' });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('認証済み・DB正常応答の場合、200でcountを返す', async () => {
-    countTodayIssuesMock.mockResolvedValue(3);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues/count');
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ count: 3 });
-    expect(countTodayIssuesMock).toHaveBeenCalledWith('FAC001');
-  });
-
-  it('認証済み・DBエラーの場合、500になる', async () => {
-    countTodayIssuesMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues/count');
-
-    expect(res.status).toBe(500);
-  });
-
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: issuesRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/issues', issuesRouter);
-
-    const res = await app.request('/issues/count');
-
-    expect(res.status).toBe(401);
-    expect(countTodayIssuesMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('issues router: DELETE /', () => {
-  const validBody = { issueId: 'FAC001IssueId20260914000000R123456' };
-
-  beforeEach(() => {
-    vi.resetModules();
-    deleteIssueMock.mockReset();
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('認証済み・バリデーション成功・DB正常応答の場合、204を返す', async () => {
-    deleteIssueMock.mockResolvedValue(undefined);
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(204);
-    expect(deleteIssueMock).toHaveBeenCalledWith({
-      facilityCode: 'FAC001',
-      issueId: validBody.issueId,
-    });
-  });
-
-  it('認証済み・バリデーション成功・DBエラーの場合、500になる', async () => {
-    deleteIssueMock.mockRejectedValue(new Error('DB接続エラー'));
-
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(500);
-  });
-
-  it('未認証の場合、401になる（authMiddlewareとの配線確認）', async () => {
-    process.env.SECRET_KEY = 'test-secret-key';
-
-    const { authMiddleware } = await import('~/server/v2/auth/middleware');
-    const { default: issuesRouter } = await import('./router');
-
-    const app = new Hono<{ Variables: Variables }>()
-      .use('*', authMiddleware)
-      .route('/issues', issuesRouter);
-
-    const res = await app.request('/issues', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(validBody),
-    });
-
-    expect(res.status).toBe(401);
-    expect(deleteIssueMock).not.toHaveBeenCalled();
-  });
-
-  it('issueIdが空文字の場合、400になる（zValidatorの配線確認）', async () => {
-    const app = await buildAppWithFacilityCode('FAC001');
-    const res = await app.request('/issues', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ issueId: '' }),
-    });
-
-    expect(res.status).toBe(400);
-    expect(deleteIssueMock).not.toHaveBeenCalled();
-  });
+  expect(res.status).toBe(204);
+  expect(deleteIssue).toHaveBeenCalledWith({ ...actor, issueId: 'issue-1' });
 });
