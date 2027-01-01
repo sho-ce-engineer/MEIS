@@ -1,44 +1,56 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import {
-  insertUserNotificationRow,
-  updateUserNotificationRows,
-} from './drizzle-repository';
+import { selectAnnouncementRow } from '../drizzle-shared-repository';
+import { insertUserNotificationRow } from './drizzle-repository';
 import { markAnnouncementAsRead } from './usecase';
 
+vi.mock('../drizzle-shared-repository');
 vi.mock('./drizzle-repository');
 
-const baseParams = {
-  userId: 'user-1',
+const params = { userId: 'user-1', announcementId: 1 };
+const row = {
   announcementId: 1,
-  isViewed: true,
+  title: '題',
+  message: '本文',
+  importanceLevel: 'normal',
+  createdAt: '2026-04-30 15:00:00+00',
+  isViewed: false,
+  viewedAt: null,
 };
 
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
-it('UPDATEが1件以上ヒットした場合、INSERTは呼ばれない', async () => {
-  vi.mocked(updateUserNotificationRows).mockResolvedValue([{ id: 1 }]);
+it('既読の記録を作り、記録した後の状態を返す', async () => {
+  vi.mocked(selectAnnouncementRow)
+    .mockResolvedValueOnce(row)
+    .mockResolvedValueOnce({
+      ...row,
+      isViewed: true,
+      viewedAt: '2026-05-01 00:00:00+00',
+    });
 
-  await markAnnouncementAsRead(baseParams);
+  expect(await markAnnouncementAsRead(params)).toEqual({
+    isViewed: true,
+    viewedAt: '2026-05-01T09:00:00+09:00',
+  });
+  expect(insertUserNotificationRow).toHaveBeenCalledExactlyOnceWith(params);
+});
 
+it('お知らせが見つからない場合、記録を作らずNOT_FOUNDを投げる', async () => {
+  vi.mocked(selectAnnouncementRow).mockResolvedValue(undefined);
+
+  await expect(markAnnouncementAsRead(params)).rejects.toMatchObject({
+    apiError: { code: 'NOT_FOUND' },
+  });
   expect(insertUserNotificationRow).not.toHaveBeenCalled();
 });
 
-it('UPDATEが0件だった場合、INSERTが呼ばれる', async () => {
-  vi.mocked(updateUserNotificationRows).mockResolvedValue([]);
-
-  await markAnnouncementAsRead(baseParams);
-
-  expect(insertUserNotificationRow).toHaveBeenCalledExactlyOnceWith(baseParams);
-});
-
 it('DBクエリが失敗した場合、エラーをそのまま伝播する', async () => {
-  vi.mocked(updateUserNotificationRows).mockRejectedValue(
+  vi.mocked(selectAnnouncementRow).mockResolvedValue(row);
+  vi.mocked(insertUserNotificationRow).mockRejectedValue(
     new Error('DB接続エラー'),
   );
 
-  await expect(markAnnouncementAsRead(baseParams)).rejects.toThrow(
-    'DB接続エラー',
-  );
+  await expect(markAnnouncementAsRead(params)).rejects.toThrow('DB接続エラー');
 });

@@ -3,7 +3,7 @@
     :headers="headers"
     :items="notificationsItems"
     :items-length="totalItems"
-    item-key="id"
+    item-value="announcementId"
     class="elevation-1"
     :loading="loading"
     :items-per-page="10"
@@ -19,60 +19,53 @@
     ]"
   >
     <template v-slot:item="{ item }">
-      <v-dialog width="auto" scrollable>
-        <template
-          v-slot:activator="{ props: NotificationsDetaileActivaterProps }"
+      <tr
+        :class="['clickable-table-row', { 'viewed-item': item.isViewed }]"
+        @click="openAnnouncement(item.announcementId)"
+      >
+        <td width="10%">{{ item.createdAt }}</td>
+        <td
+          width="10%"
+          :class="[
+            getImportanceClass(item.importanceLevel),
+            { 'viewed-item': item.isViewed },
+          ]"
         >
-          <tr
-            v-bind="NotificationsDetaileActivaterProps"
-            :class="['clickable-table-row', { 'viewed-item': item.isViewed }]"
-            @click="markAsViewed(item.id)"
-          >
-            <td width="10%">{{ item.createdAt }}</td>
-            <td
-              width="10%"
-              :class="[
-                getImportanceClass(item.importanceLevel),
-                { 'viewed-item': item.isViewed },
-              ]"
-            >
-              {{ item.importanceLevel }}
-            </td>
-            <td>{{ item.title }}</td>
-          </tr></template
-        >
-        <template v-slot:default="{ isActive }">
-          <v-card
-            prepend-icon="mdi-bell"
-            :title="item.title"
-            width="65vw"
-            :loading="loading"
-          >
-            <v-divider></v-divider>
-            <v-card-text>
-              <div class="text-medium-emphasis text-right">
-                公開日：{{ item.createdAt }}
-              </div>
-              <div class="text-medium-emphasis text-right">
-                重要度：<span
-                  :class="getImportanceClass(item.importanceLevel)"
-                  >{{ item.importanceLevel }}</span
-                >
-              </div>
-              <div class="text-h5 text-center mb-5">
-                {{ item.title }}
-              </div>
-              <p v-html="item.message"></p>
-            </v-card-text>
-            <v-divider></v-divider>
-            <v-card-actions>
-              <v-btn text="閉じる" @click="isActive.value = false"></v-btn>
-            </v-card-actions>
-          </v-card>
-        </template>
-      </v-dialog>
+          {{ item.importanceLevel }}
+        </td>
+        <td>{{ item.title }}</td>
+      </tr>
     </template>
   </v-data-table-server>
+  <v-dialog v-model="announcementDialog" width="auto" scrollable>
+    <v-card
+      v-if="openedAnnouncement"
+      prepend-icon="mdi-bell"
+      :title="openedAnnouncement.title"
+      width="65vw"
+    >
+      <v-divider></v-divider>
+      <v-card-text>
+        <div class="text-medium-emphasis text-right">
+          公開日：{{ openedAnnouncement.createdAt }}
+        </div>
+        <div class="text-medium-emphasis text-right">
+          重要度：<span
+            :class="getImportanceClass(openedAnnouncement.importanceLevel)"
+            >{{ openedAnnouncement.importanceLevel }}</span
+          >
+        </div>
+        <div class="text-h5 text-center mb-5">
+          {{ openedAnnouncement.title }}
+        </div>
+        <p v-html="openedAnnouncement.message"></p>
+      </v-card-text>
+      <v-divider></v-divider>
+      <v-card-actions>
+        <v-btn text="閉じる" @click="announcementDialog = false"></v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
   <UiAlert
     :showAlert="showAlert"
     :alertMessage="alertMessage"
@@ -81,20 +74,21 @@
   />
 </template>
 <script setup lang="ts">
-interface Announcement {
-  id: number;
+interface AnnouncementSummary {
+  announcementId: number;
   title: string;
-  message: string;
   importanceLevel: string;
-  isActive: boolean;
-  createdAt: string;
-  audience: string;
+  createdAt: string | null;
   isViewed: boolean;
+}
+
+interface Announcement extends AnnouncementSummary {
+  message: string;
   viewedAt: string | null;
 }
 
 interface AnnouncementsResponse {
-  items: Announcement[];
+  items: AnnouncementSummary[];
   total: number;
 }
 
@@ -103,13 +97,14 @@ interface SortOption {
   order: 'asc' | 'desc';
 }
 const emit = defineEmits<{
-  'update:unreadCount': [value: number];
+  read: [];
 }>();
 const loading = ref(false);
 
-const notificationsItems = ref<Announcement[]>([]);
+const notificationsItems = ref<AnnouncementSummary[]>([]);
 const totalItems = ref(0);
-const unreadCount = ref(0);
+const announcementDialog = ref(false);
+const openedAnnouncement = ref<Announcement | null>(null);
 const sortBy = ref<SortOption[]>([{ key: 'createdAt', order: 'desc' }]);
 
 //Alert
@@ -139,21 +134,11 @@ const loadItems = async (
     const response = await $fetch<AnnouncementsResponse>(
       '/api/v2/notifications/announcements',
       {
-        method: 'POST',
-        body: {
-          page,
-          itemsPerPage,
-          sortRow: sortKey,
-          sortOrder,
-        },
+        query: { page, itemsPerPage, sortBy: sortKey, sortOrder },
       },
     );
     notificationsItems.value = response.items;
     totalItems.value = response.total;
-    unreadCount.value = notificationsItems.value.filter(
-      (item) => !item.isViewed,
-    ).length;
-    emit('update:unreadCount', unreadCount.value);
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
@@ -198,26 +183,43 @@ const getImportanceClass = (importanceLevel: string) => {
   }
 };
 
-//既読処理
-const markAsViewed = async (notificationId: number) => {
+// 本文を取得して開き、未読なら既読にする
+const openAnnouncement = async (announcementId: number) => {
+  if (loading.value) return;
+  loading.value = true;
   try {
-    await $fetch('/api/v2/notifications/already-read', {
-      method: 'PATCH',
-      body: {
-        notificationId: notificationId,
-        isViewed: true,
-      },
-    });
-    const notification = notificationsItems.value.find(
-      (item) => item.id === notificationId,
+    openedAnnouncement.value = await $fetch<Announcement>(
+      `/api/v2/notifications/announcements/${announcementId}`,
     );
-    if (notification) {
-      notification.isViewed = true;
-      unreadCount.value = notificationsItems.value.filter(
-        (item) => !item.isViewed,
-      ).length;
-      emit('update:unreadCount', unreadCount.value);
-    }
+    announcementDialog.value = true;
+  } catch (error) {
+    alertMessage.value = getApiErrorMessage(
+      error,
+      'お知らせを開けませんでした。公開が終わっている可能性があります。',
+    );
+    alertType.value = 'error';
+    showAlert.value = true;
+    console.error('[notifications]Error loading announcement:', error);
+    return;
+  } finally {
+    loading.value = false;
+  }
+
+  if (!openedAnnouncement.value.isViewed) await markAsViewed(announcementId);
+};
+
+//既読処理
+const markAsViewed = async (announcementId: number) => {
+  try {
+    await $fetch(
+      `/api/v2/notifications/announcements/${announcementId}/read-status`,
+      { method: 'PUT' },
+    );
+    const notification = notificationsItems.value.find(
+      (item) => item.announcementId === announcementId,
+    );
+    if (notification) notification.isViewed = true;
+    emit('read');
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,

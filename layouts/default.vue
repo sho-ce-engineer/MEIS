@@ -121,7 +121,7 @@
               <v-dialog v-model="notificationsDialog">
                 <v-card title="お知らせ" prepend-icon="mdi-bell">
                   <v-divider></v-divider>
-                  <Notifications @update:unreadCount="updateUnreadCount" />
+                  <Notifications @read="loadUnreadCount" />
                 </v-card>
               </v-dialog>
             </v-btn>
@@ -200,31 +200,18 @@ const unreadCount = ref(0);
 const badgeActivator = () => {
   return unreadCount.value === 0 ? 'transparent' : 'red';
 };
-const updateUnreadCount = (count: number) => {
-  unreadCount.value = count;
-};
 
 // 通知機能
 const notificationsDialog = ref(false);
 const openNotificationsDialog = () => {
   notificationsDialog.value = true;
 };
-const loadItems = async () => {
+const loadUnreadCount = async () => {
   try {
-    const response = await $fetch<{ unreadCount: number }>(
-      '/api/v2/notifications/unread-count',
-      {
-        method: 'GET',
-      },
+    const { count } = await $fetch<{ count: number }>(
+      '/api/v2/notifications/announcements/unread-count',
     );
-    if (response.unreadCount !== undefined) {
-      unreadCount.value = Number(response.unreadCount);
-    } else {
-      console.error(
-        '[unread-count]Unread count not found in response:',
-        response,
-      );
-    }
+    unreadCount.value = count;
   } catch (error) {
     alertMessage.value = getApiErrorMessage(
       error,
@@ -255,7 +242,7 @@ const setLendingCookie = async () => {
 };
 
 onMounted(() => {
-  loadItems();
+  loadUnreadCount();
   localStorage.setItem('hasVisitedDashboard', 'true');
   const hasLoggedIn = localStorage.getItem('hasLoggedIn');
   if (!hasLoggedIn) {

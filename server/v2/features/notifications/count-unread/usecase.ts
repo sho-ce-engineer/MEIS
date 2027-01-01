@@ -1,13 +1,10 @@
-import { selectUnreadAnnouncementRows } from './drizzle-repository';
+import {
+  type CountUnreadAnnouncementRowsParams,
+  countUnreadAnnouncementRows,
+} from './drizzle-repository';
 
-export interface CountUnreadAnnouncementsParams {
-  userId: string;
-}
+export type CountUnreadAnnouncementsParams = CountUnreadAnnouncementRowsParams;
 
-export const countUnreadAnnouncements = async ({
-  userId,
-}: CountUnreadAnnouncementsParams) => {
-  const unreadRows = await selectUnreadAnnouncementRows({ userId });
-
-  return unreadRows.length;
-};
+export const countUnreadAnnouncements = (
+  params: CountUnreadAnnouncementsParams,
+) => countUnreadAnnouncementRows(params);

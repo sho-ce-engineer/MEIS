@@ -42,9 +42,10 @@ const routes = [
   ['GET', '/issues/count'],
   ['POST', '/issues'],
   ['DELETE', '/issues'],
-  ['POST', '/notifications/announcements'],
-  ['GET', '/notifications/unread-count'],
-  ['PATCH', '/notifications/already-read'],
+  ['GET', '/notifications/announcements'],
+  ['GET', '/notifications/announcements/unread-count'],
+  ['GET', '/notifications/announcements/1'],
+  ['PUT', '/notifications/announcements/1/read-status'],
 ] as const;
 
 describe('ログインの確認', () => {

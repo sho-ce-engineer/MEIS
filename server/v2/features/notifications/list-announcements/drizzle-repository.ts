@@ -1,17 +1,25 @@
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { asc, count, desc, sql } from 'drizzle-orm';
 import { getDb } from '~/server/db';
 import { announcements, userNotifications } from '~/server/db/schema';
+import {
+  isPublished,
+  isReadStatusOf,
+  isViewed,
+} from '../drizzle-shared-repository';
+
+/** 重要度の低い順。文字の順では並べられないため、ここで決める */
+const IMPORTANCE_LEVELS = ['low', 'normal', 'high'];
 
 const sortColumnMap = {
   createdAt: announcements.createdAt,
-  importanceLevel: announcements.importanceLevel,
+  importanceLevel: sql`ARRAY_POSITION(${sql.param(IMPORTANCE_LEVELS)}::text[], ${announcements.importanceLevel}::text)`,
   title: announcements.title,
 } as const;
 
 export interface SelectAnnouncementRowsParams {
   page: number;
   itemsPerPage: number;
-  sortRow: keyof typeof sortColumnMap;
+  sortBy: keyof typeof sortColumnMap;
   sortOrder: 'asc' | 'desc';
   userId: string;
 }
@@ -19,39 +27,36 @@ export interface SelectAnnouncementRowsParams {
 export const selectAnnouncementRows = ({
   page,
   itemsPerPage,
-  sortRow,
+  sortBy,
   sortOrder,
   userId,
 }: SelectAnnouncementRowsParams) => {
   const orderFn = sortOrder === 'asc' ? asc : desc;
 
-  return getDb()
-    .select({
-      id: announcements.id,
-      title: announcements.title,
-      message: announcements.message,
-      importanceLevel: announcements.importanceLevel,
-      isActive: announcements.isActive,
-      createdAt: announcements.createdAt,
-      audience: announcements.audience,
-      isViewed: sql<boolean>`COALESCE(${userNotifications.isViewed}, FALSE)`,
-      viewedAt: userNotifications.viewedAt,
-    })
-    .from(announcements)
-    .leftJoin(
-      userNotifications,
-      and(
-        eq(userNotifications.announcementId, announcements.id),
-        eq(userNotifications.userId, userId),
-      ),
-    )
-    .orderBy(orderFn(sortColumnMap[sortRow]))
-    .limit(itemsPerPage)
-    .offset((page - 1) * itemsPerPage);
+  return (
+    getDb()
+      .select({
+        announcementId: announcements.id,
+        title: announcements.title,
+        importanceLevel: announcements.importanceLevel,
+        createdAt: announcements.createdAt,
+        isViewed,
+      })
+      .from(announcements)
+      .leftJoin(userNotifications, isReadStatusOf(userId))
+      .where(isPublished())
+      // 値が同じときも順番を1つに決め、ページをまたいだ重複や抜けを防ぐ
+      .orderBy(orderFn(sortColumnMap[sortBy]), orderFn(announcements.id))
+      .limit(itemsPerPage)
+      .offset((page - 1) * itemsPerPage)
+  );
 };
 
 export const countAnnouncementRows = async () => {
-  const [row] = await getDb().select({ total: count() }).from(announcements);
+  const [row] = await getDb()
+    .select({ total: count() })
+    .from(announcements)
+    .where(isPublished());
 
   return row?.total ?? 0;
 };
